@@ -20,16 +20,15 @@ def pygameGame():
     """A real Ophidian instance in graphical (pygame) mode, running against
     the headless dummy video driver. Not chdir'd to a tmp_path like the
     text-UI test fixtures, because __init__ loads src/media/icon.PNG via a
-    path relative to the working directory - so any save.json it writes
-    lands in the repo root and is cleaned up here instead."""
+    path relative to the working directory. Its save goes to the test's
+    tmp_path all the same (_keepSaveFileInTmpPath in tests/conftest.py), so
+    a save.json in the working directory belongs to whoever runs the suite
+    and is left alone."""
     game = Ophidian(useTextUI=False)
     try:
         yield game
     finally:
         pygame.quit()
-        savePath = os.path.join(os.getcwd(), "save.json")
-        if os.path.exists(savePath):
-            os.remove(savePath)
 
 
 def regionHasNonBackgroundPixel(surface, rect, backgroundColor):
