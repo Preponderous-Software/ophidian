@@ -4,6 +4,7 @@ import os
 import random
 import sys
 import time
+import arcade_scores
 from config.config import Config
 from lib.pyenvlib.entity import Entity
 from lib.pyenvlib.environment import Environment
@@ -100,6 +101,10 @@ ICON_PATH = os.path.join(
 # quit key is not bound in the browser (see initializeKeyBindings).
 RUNNING_IN_BROWSER = sys.platform == "emscripten"
 
+# The arcade's board for the best score on one level; the gateway's
+# config/play/boards.yaml declares it under this id.
+SCORE_BOARD = "highest-score"
+
 
 # @author Daniel McCoy Stephenson
 # @since August 6th, 2022
@@ -155,6 +160,8 @@ class Ophidian:
         self.shopRequested = False
         # where the current touch/mouse press went down (handlePointerGesture)
         self.pointerDownAt = None
+        # the arcade's leaderboard; None anywhere but the browser build
+        self.arcadeScores = arcade_scores.start()
         self.initialize()
         self.tick = 0
         self.score = 0
@@ -273,6 +280,7 @@ class Ophidian:
         print("-----")
 
     def checkForLevelProgressAndReinitialize(self):
+        self.reportScore()
         if (
             len(self.snakeParts)
             > len(self.environment.grid.getLocations())
@@ -1290,6 +1298,24 @@ class Ophidian:
             random.randrange(50, 200),
             random.randrange(50, 200),
         )
+
+    def reportScore(self):
+        """Offers the score just finished to the arcade's leaderboard.
+
+        Called by checkForLevelProgressAndReinitialize, which every score
+        ends in - a collision, a restart, a level cleared - before it is
+        reset. The
+        client sends it only for a player signed in to the arcade, and keeps
+        this browser's best for everyone (see arcade_scores.py).
+        """
+        if self.arcadeScores is None or self.score <= 0:
+            return
+        best = self.arcadeScores.personalBest(SCORE_BOARD)
+        self.arcadeScores.submit(SCORE_BOARD, self.score)
+        if self.score > best:
+            self.arcadeScores.keepBest(SCORE_BOARD, self.score)
+            if best > 0:
+                self.notify(f"New best score: {self.score}!")
 
     def initialize(self):
         self.collision = False
