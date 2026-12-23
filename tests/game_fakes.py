@@ -50,6 +50,7 @@ class FakeLeaderboard:
     def __init__(self, best=0):
         self.best = best
         self.submitted = []
+        self.milestones = []
 
     def personalBest(self, board):
         return self.best
@@ -59,6 +60,9 @@ class FakeLeaderboard:
 
     def submit(self, board, value):
         self.submitted.append((board, value))
+
+    def reached(self, milestone):
+        self.milestones.append(milestone)
 
 
 class FakeUsage:

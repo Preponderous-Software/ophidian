@@ -175,7 +175,9 @@ show, alongside the all-time best in the chronicle printed beneath it.
 
 On the [arcade](https://ophidian.play.danielstephenson.dev) the score of each level and
 run is also kept as this browser's best, and is sent to the arcade's leaderboard when the
-player is signed in there. The desktop game never sends a score.
+player is signed in there. Each new level and the ascension are announced to the arcade's
+page, which adds one to that day's total and says nothing about who played. The desktop game
+sends none of this.
 
 ## Progression
 Currency, upgrades, unlocked skins, the ascension count and lifetime totals are kept in
