@@ -173,6 +173,10 @@ Note that the score resets at the start of each level, alongside the board.
 When a run ends, the score it finished on is reported in the obituary that both UIs
 show, alongside the all-time best in the chronicle printed beneath it.
 
+On the [arcade](https://ophidian.play.danielstephenson.dev) the score of each level and
+run is also kept as this browser's best, and is sent to the arcade's leaderboard when the
+player is signed in there. The desktop game never sends a score.
+
 ## Progression
 Currency, upgrades, unlocked skins, the ascension count and lifetime totals are kept in
 `save.json`, next to where the game is run. The level is not, so every launch starts on
@@ -269,7 +273,7 @@ Event | When | What it carries
 `startup` | the game starts | the program name (`ophidian`) and the version in `version.txt`
 `run-ended` | a run ends | how it ended: `collision`, `restart` or `quit`, and the version in `version.txt`
 
-No usernames, hostnames, IP addresses, paths, save contents or scores are ever sent. Reporting
+No usernames, hostnames, IP addresses, paths, save contents or scores are ever sent to trace. Reporting
 happens on a background thread, never delays a frame, and never stops the game if the
 server is unreachable.
 
