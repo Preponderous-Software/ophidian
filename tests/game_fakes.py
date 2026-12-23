@@ -1,10 +1,11 @@
 # @author Daniel McCoy Stephenson
-"""Stand-ins for game.ports, and a Game with no screen that notes what it shows."""
+"""Stand-ins for game.ports, and a Game with no screen: its ui notes what it shows."""
 
 import random
 
 from config.config import Config
 from game.core import Game
+from game.ports import Stage
 
 
 class FakeClock:
@@ -90,18 +91,10 @@ class FakeRecorder:
         return "nowhere"
 
 
-class HeadlessGame(Game):
-    def __init__(self, saves=None, seed=1, **ports):
+class HeadlessUi(Stage):
+    def __init__(self):
         self.shown = []
         self.messages = []
-        super().__init__(
-            Config(),
-            saves or FakeSaves(),
-            FakeUsage(),
-            gameClock=FakeClock(),
-            dice=SeededDice(seed),
-            **ports,
-        )
 
     def say(self, line):
         self.shown.append("say")
@@ -126,3 +119,16 @@ class HeadlessGame(Game):
 
     def quitApplication(self):
         self.shown.append("quit")
+
+
+class HeadlessGame(Game):
+    def __init__(self, saves=None, seed=1, **ports):
+        super().__init__(
+            Config(),
+            saves or FakeSaves(),
+            FakeUsage(),
+            gameClock=FakeClock(),
+            dice=SeededDice(seed),
+            ui=HeadlessUi(),
+            **ports,
+        )

@@ -1,6 +1,7 @@
 from textui.textrenderer import TextRenderer
 
 from ophidian import Ophidian
+from ui.text_interface import TextInterface
 from progression.cosmetics import SKINS_BY_ID
 from snake.snakePart import SnakePart
 
@@ -43,11 +44,11 @@ def test_notify_queues_the_message_in_text_ui_mode(tmp_path, monkeypatch):
     # the same tick - so speed boosts, second_wind saves, unlocks and biome
     # arrivals were all invisible to text-UI players (see issue #110)
     game = _makeGame(monkeypatch, tmp_path)
-    game.uiBanner.queue.clear()
+    game.ui.uiBanner.queue.clear()
 
-    game.notify("hello")
+    game.ui.notify("hello")
 
-    assert list(game.uiBanner.queue) == ["hello"]
+    assert list(game.ui.uiBanner.queue) == ["hello"]
 
 
 def test_text_ui_loop_renders_the_queued_message(tmp_path, monkeypatch):
@@ -55,8 +56,8 @@ def test_text_ui_loop_renders_the_queued_message(tmp_path, monkeypatch):
     # renderer - queuing it in notify() alone would still leave text-UI
     # players with nothing on screen
     game = _makeGame(monkeypatch, tmp_path)
-    game.uiBanner.queue.clear()
-    game.uiBanner.expiresAt = None
+    game.ui.uiBanner.queue.clear()
+    game.ui.uiBanner.expiresAt = None
 
     rendered = []
     monkeypatch.setattr(TextRenderer, "renderGrid", lambda self, *args: None)
@@ -67,7 +68,7 @@ def test_text_ui_loop_renders_the_queued_message(tmp_path, monkeypatch):
     monkeypatch.setattr(
         TextRenderer, "renderMessage", lambda self, message: rendered.append(message)
     )
-    monkeypatch.setattr(Ophidian, "quitApplication", lambda self: None)
+    monkeypatch.setattr(TextInterface, "quitApplication", lambda self: None)
     # one iteration only, and no real sleep between ticks
     game.config.limitTickSpeed = False
     monkeypatch.setattr(
@@ -76,8 +77,8 @@ def test_text_ui_loop_renders_the_queued_message(tmp_path, monkeypatch):
         lambda self, entity, direction: setattr(self, "running", False),
     )
 
-    game.notify("Speed boost!")
-    game.runTextUI()
+    game.ui.notify("Speed boost!")
+    game.ui.run()
 
     assert rendered == ["Speed boost!"]
 
@@ -90,12 +91,12 @@ def test_notify_queues_messages_instead_of_clobbering(tmp_path, monkeypatch):
     game = _makeGame(monkeypatch, tmp_path)
     game.config.useTextUI = False  # pretend pygame mode without a real display
     # __init__ already queued a "<name> enters <biome>" notify()
-    game.uiBanner.queue.clear()
+    game.ui.uiBanner.queue.clear()
 
-    game.notify("The ophidian ascends! (Ascension 1)")
-    game.notify("Medusa enters The Sunken Grove.")
+    game.ui.notify("The ophidian ascends! (Ascension 1)")
+    game.ui.notify("Medusa enters The Sunken Grove.")
 
-    assert list(game.uiBanner.queue) == [
+    assert list(game.ui.uiBanner.queue) == [
         "The ophidian ascends! (Ascension 1)",
         "Medusa enters The Sunken Grove.",
     ]
@@ -112,7 +113,7 @@ def test_display_stats_in_console_prints_length_grid_share_and_score(
     game.score = 137
     capsys.readouterr()
 
-    game.displayStatsInConsole()
+    game.ui.displayStatsInConsole()
 
     assert capsys.readouterr().out.splitlines() == [
         "The ophidian had a length of 5 and took up 20 percent of the world.",
@@ -130,7 +131,7 @@ def test_display_stats_in_console_rounds_the_grid_share_down(
     game.snakeParts = [game.selectedSnakePart] * 24
     capsys.readouterr()
 
-    game.displayStatsInConsole()
+    game.ui.displayStatsInConsole()
 
     firstLine = capsys.readouterr().out.splitlines()[0]
     assert firstLine.endswith("took up 96 percent of the world.")
@@ -144,10 +145,10 @@ def test_text_ui_l_key_toggles_tick_speed_limit(tmp_path, monkeypatch):
     game = _makeGame(monkeypatch, tmp_path)
     startingValue = game.config.limitTickSpeed
 
-    game.handleKeyDownEvent("l")
+    game.ui.handleKeyDownEvent("l")
     assert game.config.limitTickSpeed == (not startingValue)
 
-    game.handleKeyDownEvent("l")
+    game.ui.handleKeyDownEvent("l")
     assert game.config.limitTickSpeed == startingValue
 
 
@@ -205,18 +206,18 @@ def test_the_graphical_drawing_steps_are_noops_in_text_ui_mode(tmp_path, monkeyp
     # for these to reach for; the text renderer draws the board, banner and
     # HUD itself
     game = _makeGame(monkeypatch, tmp_path)
-    game.notify("A message only the text renderer should show")
-    assert not hasattr(game, "gameDisplay")
-    assert not hasattr(game, "graphik")
+    game.ui.notify("A message only the text renderer should show")
+    assert not hasattr(game.ui, "gameDisplay")
+    assert not hasattr(game.ui, "graphik")
 
     # each would raise AttributeError if it got past its text-UI guard
-    game.drawEnvironment()
-    game.drawUiMessage()
-    game.drawHud()
+    game.ui.drawEnvironment()
+    game.ui.drawUiMessage()
+    game.ui.drawHud()
 
     # the banner is left queued, its timer unstarted, for the text renderer
-    assert game.uiBanner.queue[-1] == "A message only the text renderer should show"
-    assert game.uiBanner.expiresAt is None
+    assert game.ui.uiBanner.queue[-1] == "A message only the text renderer should show"
+    assert game.ui.uiBanner.expiresAt is None
 
 
 def test_a_first_level_run_says_what_the_run_is_for(tmp_path, monkeypatch):
@@ -224,26 +225,26 @@ def test_a_first_level_run_says_what_the_run_is_for(tmp_path, monkeypatch):
     # share of the board ends the level; until a level has been cleared,
     # each run starts by saying so (after its biome line)
     game = _makeGame(monkeypatch, tmp_path)
-    game.uiBanner.queue.clear()
+    game.ui.uiBanner.queue.clear()
 
     game.initialize()
 
-    assert game.uiBanner.queue[-1] == (
+    assert game.ui.uiBanner.queue[-1] == (
         "Eat food to grow. Fill 50% of the board to clear the level."
     )
-    assert "enters" in game.uiBanner.queue[-2]
+    assert "enters" in game.ui.uiBanner.queue[-2]
 
 
 def test_the_goal_line_stops_once_a_level_has_been_cleared(tmp_path, monkeypatch):
     game = _makeGame(monkeypatch, tmp_path)
     game.saveManager.data["lifetimeStats"]["highestLevelReached"] = 2
-    game.uiBanner.queue.clear()
+    game.ui.uiBanner.queue.clear()
 
     game.initialize()
 
-    assert not any(m.startswith("Eat food to grow") for m in game.uiBanner.queue)
+    assert not any(m.startswith("Eat food to grow") for m in game.ui.uiBanner.queue)
     game.level = 2
     game.saveManager.data["lifetimeStats"]["highestLevelReached"] = 1
-    game.uiBanner.queue.clear()
+    game.ui.uiBanner.queue.clear()
     game.initialize()
-    assert not any(m.startswith("Eat food to grow") for m in game.uiBanner.queue)
+    assert not any(m.startswith("Eat food to grow") for m in game.ui.uiBanner.queue)

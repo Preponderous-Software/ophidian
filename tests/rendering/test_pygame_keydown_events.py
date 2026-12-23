@@ -37,7 +37,7 @@ def test_pygame_unbound_key_is_ignored(pygameGame):
     game.changedDirectionThisTick = False
     game.running = True
 
-    assert game.handleKeyDownEvent(pygame.K_z) is None
+    assert game.ui.handleKeyDownEvent(pygame.K_z) is None
 
     assert game.selectedSnakePart.getDirection() == 3
     assert game.changedDirectionThisTick == False
@@ -49,37 +49,37 @@ def test_pygame_direction_keys_set_direction_and_guard_against_reversal(pygameGa
 
     game.selectedSnakePart.setDirection(3)  # facing right
     game.changedDirectionThisTick = False
-    game.handleKeyDownEvent(pygame.K_LEFT)  # opposite of right: no-op
+    game.ui.handleKeyDownEvent(pygame.K_LEFT)  # opposite of right: no-op
     assert game.selectedSnakePart.getDirection() == 3
     assert game.changedDirectionThisTick == False
 
-    game.handleKeyDownEvent(pygame.K_UP)
+    game.ui.handleKeyDownEvent(pygame.K_UP)
     assert game.selectedSnakePart.getDirection() == 0
     assert game.changedDirectionThisTick == True
 
     # already changed direction this tick: a second key is a no-op
-    game.handleKeyDownEvent(pygame.K_d)
+    game.ui.handleKeyDownEvent(pygame.K_d)
     assert game.selectedSnakePart.getDirection() == 0
 
     game.changedDirectionThisTick = False
-    game.handleKeyDownEvent(pygame.K_a)
+    game.ui.handleKeyDownEvent(pygame.K_a)
     assert game.selectedSnakePart.getDirection() == 1
 
     game.changedDirectionThisTick = False
-    game.handleKeyDownEvent(pygame.K_s)
+    game.ui.handleKeyDownEvent(pygame.K_s)
     assert game.selectedSnakePart.getDirection() == 2
 
     game.selectedSnakePart.setDirection(2)  # facing down
     game.changedDirectionThisTick = False
-    game.handleKeyDownEvent(pygame.K_w)  # opposite of down: no-op
+    game.ui.handleKeyDownEvent(pygame.K_w)  # opposite of down: no-op
     assert game.selectedSnakePart.getDirection() == 2
 
     game.changedDirectionThisTick = False
-    game.handleKeyDownEvent(pygame.K_DOWN)
+    game.ui.handleKeyDownEvent(pygame.K_DOWN)
     assert game.selectedSnakePart.getDirection() == 2
 
     game.changedDirectionThisTick = False
-    game.handleKeyDownEvent(pygame.K_RIGHT)
+    game.ui.handleKeyDownEvent(pygame.K_RIGHT)
     assert game.selectedSnakePart.getDirection() == 3
 
 
@@ -87,10 +87,10 @@ def test_pygame_l_key_toggles_tick_speed_limit(pygameGame):
     game = pygameGame
     startingValue = game.config.limitTickSpeed
 
-    game.handleKeyDownEvent(pygame.K_l)
+    game.ui.handleKeyDownEvent(pygame.K_l)
     assert game.config.limitTickSpeed == (not startingValue)
 
-    game.handleKeyDownEvent(pygame.K_l)
+    game.ui.handleKeyDownEvent(pygame.K_l)
     assert game.config.limitTickSpeed == startingValue
 
 
@@ -98,10 +98,10 @@ def test_pygame_f11_key_toggles_fullscreen(pygameGame):
     game = pygameGame
     startingValue = game.config.fullscreen
 
-    game.handleKeyDownEvent(pygame.K_F11)
+    game.ui.handleKeyDownEvent(pygame.K_F11)
     assert game.config.fullscreen == (not startingValue)
 
-    game.handleKeyDownEvent(pygame.K_F11)
+    game.ui.handleKeyDownEvent(pygame.K_F11)
     assert game.config.fullscreen == startingValue
 
 
@@ -109,7 +109,7 @@ def test_pygame_q_key_stops_the_game(pygameGame):
     game = pygameGame
     game.running = True
 
-    game.handleKeyDownEvent(pygame.K_q)
+    game.ui.handleKeyDownEvent(pygame.K_q)
 
     assert game.running == False
 
@@ -124,11 +124,11 @@ def test_pygame_p_key_opens_shop_and_signals_restart(pygameGame, monkeypatch):
     async def recordShop():
         calls.append("shop")
 
-    monkeypatch.setattr(game, "runPygameShop", recordShop)
+    monkeypatch.setattr(game.ui, "runPygameShop", recordShop)
 
-    result = game.handleKeyDownEvent(pygame.K_p)
+    result = game.ui.handleKeyDownEvent(pygame.K_p)
 
-    assert game.shopRequested is True
+    assert game.ui.shopRequested is True
     assert result == "restart"
     assert calls == []
 
@@ -140,7 +140,7 @@ def test_pygame_r_key_reinitializes_level_and_signals_restart(pygameGame, monkey
         game, "checkForLevelProgressAndReinitialize", lambda: calls.append("reinit")
     )
 
-    result = game.handleKeyDownEvent(pygame.K_r)
+    result = game.ui.handleKeyDownEvent(pygame.K_r)
 
     assert calls == ["reinit"]
     assert result == "restart"
@@ -153,7 +153,7 @@ def test_pygame_r_key_records_the_run_before_restarting(pygameGame):
     game = pygameGame
     runsBefore = game.saveManager.data["lifetimeStats"]["totalRuns"]
 
-    game.handleKeyDownEvent(pygame.K_r)
+    game.ui.handleKeyDownEvent(pygame.K_r)
 
     assert game.saveManager.data["lifetimeStats"]["totalRuns"] == runsBefore + 1
     assert game.saveManager.data["obituaries"][-1]["causeOfDeath"] == "restart"
@@ -164,7 +164,7 @@ def test_pygame_c_key_cycles_selected_cosmetic(pygameGame, monkeypatch):
     calls = []
     monkeypatch.setattr(game, "cycleSelectedCosmetic", lambda: calls.append("cycle"))
 
-    game.handleKeyDownEvent(pygame.K_c)
+    game.ui.handleKeyDownEvent(pygame.K_c)
 
     assert calls == ["cycle"]
 
@@ -172,15 +172,15 @@ def test_pygame_c_key_cycles_selected_cosmetic(pygameGame, monkeypatch):
 def test_the_quit_key_is_not_bound_in_the_browser(pygameGame, monkeypatch):
     # a browser tab has nothing to quit to, so q would only leave a dead
     # canvas; every other key keeps its binding
-    import ophidian
+    from ui import pygame_interface
 
     game = pygameGame
-    monkeypatch.setattr(ophidian, "RUNNING_IN_BROWSER", True)
+    monkeypatch.setattr(pygame_interface, "RUNNING_IN_BROWSER", True)
 
-    game.initializeKeyBindings()
+    game.ui.initializeKeyBindings()
     game.running = True
-    game.handleKeyDownEvent(pygame.K_q)
+    game.ui.handleKeyDownEvent(pygame.K_q)
 
     assert game.running is True
-    assert pygame.K_q not in game.actionKeys
-    assert pygame.K_p in game.actionKeys
+    assert pygame.K_q not in game.ui.actionKeys
+    assert pygame.K_p in game.ui.actionKeys

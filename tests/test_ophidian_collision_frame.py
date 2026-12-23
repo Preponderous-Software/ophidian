@@ -14,6 +14,8 @@ import time
 from textui.textrenderer import TextRenderer
 
 from ophidian import Ophidian
+from ui.interface import Interface
+from ui.pygame_interface import PygameInterface
 from progression.obituary import formatObituaryScreen
 from snake.snakePart import SnakePart
 
@@ -22,8 +24,10 @@ def _makeGame(monkeypatch, tmp_path, useTextUI=True):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(TextRenderer, "enableRawMode", lambda self: None)
     monkeypatch.setattr(TextRenderer, "disableRawMode", lambda self: None)
-    game = Ophidian(useTextUI=True)
-    game.config.useTextUI = useTextUI
+    if not useTextUI:
+        monkeypatch.setenv("SDL_VIDEODRIVER", "dummy")
+        monkeypatch.setenv("SDL_AUDIODRIVER", "dummy")
+    game = Ophidian(useTextUI=useTextUI)
     return game
 
 
@@ -126,9 +130,9 @@ def test_the_graphical_death_frame_is_unchanged(tmp_path, monkeypatch):
     game = _makeGame(monkeypatch, tmp_path, useTextUI=False)
     events = []
     monkeypatch.setattr(
-        Ophidian,
+        PygameInterface,
         "drawEnvironment",
-        lambda self: events.append(("draw", self.collision)),
+        lambda self: events.append(("draw", self.game.collision)),
     )
 
     class FakeDisplay:
@@ -138,9 +142,9 @@ def test_the_graphical_death_frame_is_unchanged(tmp_path, monkeypatch):
     class FakePygame:
         display = FakeDisplay()
 
-    game.pygame = FakePygame()
+    game.ui.pygame = FakePygame()
 
-    game.renderCollisionFrame()
+    game.ui.renderCollisionFrame()
 
     assert events == [("draw", False), "update"]
 
@@ -154,7 +158,7 @@ def test_the_terminal_gets_the_obituary_exactly_once(tmp_path, monkeypatch):
     monkeypatch.setattr(TextRenderer, "renderGrid", lambda self, *args: None)
     printed = []
     monkeypatch.setattr(
-        Ophidian, "printObituaryToConsole", lambda self: printed.append("console")
+        Interface, "printObituaryToConsole", lambda self: printed.append("console")
     )
     monkeypatch.setattr(
         TextRenderer, "renderObituary", lambda self, lines: printed.append("frame")
@@ -174,7 +178,7 @@ def test_a_quit_or_restart_still_logs_the_obituary_to_the_console(
     game = _makeGame(monkeypatch, tmp_path)
     printed = []
     monkeypatch.setattr(
-        Ophidian, "printObituaryToConsole", lambda self: printed.append("console")
+        Interface, "printObituaryToConsole", lambda self: printed.append("console")
     )
 
     game.recordCurrentRun("quit")
@@ -189,7 +193,7 @@ def test_the_graphical_console_log_survives_a_collision(tmp_path, monkeypatch):
     game = _makeGame(monkeypatch, tmp_path, useTextUI=False)
     printed = []
     monkeypatch.setattr(
-        Ophidian, "printObituaryToConsole", lambda self: printed.append("console")
+        Interface, "printObituaryToConsole", lambda self: printed.append("console")
     )
 
     game.recordCurrentRun("collision", presentedByRenderer=True)
@@ -204,6 +208,6 @@ def test_the_text_death_frame_does_not_touch_pygame(tmp_path, monkeypatch):
     monkeypatch.setattr(TextRenderer, "renderGrid", lambda self, *args: None)
     monkeypatch.setattr(TextRenderer, "renderObituary", lambda self, lines: None)
 
-    assert game.pygame is None
+    assert game.ui.pygame is None
 
-    game.renderCollisionFrame()
+    game.ui.renderCollisionFrame()

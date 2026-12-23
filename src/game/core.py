@@ -8,7 +8,6 @@ game.ports, handed in by whoever builds it.
 from lib.pyenvlib.entity import Entity
 from lib.pyenvlib.environment import Environment
 from food.food import Food, FOOD_TYPE_GROWTH
-from game.ports import Stage
 from powerup.powerup import (
     PowerUp,
     PowerUpType,
@@ -48,12 +47,19 @@ from controls.keybindings import OPPOSITE_DIRECTIONS
 SCORE_BOARD = "highest-score"
 
 
-class Game(Stage):
-    """One player's game. What it has to show it says through its own Stage
-    methods, which a user interface (ophidian.Ophidian) overrides."""
+class Game:
+    """One player's game. What it has to show it says to its `ui`, a
+    game.ports.Stage (ui.interface.Interface and those that extend it)."""
 
     def __init__(
-        self, config, saveManager, usageReporter, gameClock, dice, arcadeScores=None
+        self,
+        config,
+        saveManager,
+        usageReporter,
+        gameClock,
+        dice,
+        ui,
+        arcadeScores=None,
     ):
         """`arcadeScores` is None where there is no leaderboard."""
         self.config = config
@@ -61,6 +67,7 @@ class Game(Stage):
         self.usageReporter = usageReporter
         self.gameClock = gameClock
         self.dice = dice
+        self.ui = ui
         self.arcadeScores = arcadeScores
         # a RunRecorder while the session is being recorded (--record)
         self.recording = None
@@ -160,7 +167,7 @@ class Game(Stage):
         )
         self.environment = Environment("Level " + str(self.level), gridSize)
         biome = getBiome(self.level)
-        self.boardChanged(biome)
+        self.ui.boardChanged(biome)
         self.selectedSnakePart = SnakePart(self.resolveSelectedCosmeticColor())
         self.environment.addEntity(self.selectedSnakePart)
         self.snakeParts.append(self.selectedSnakePart)
@@ -170,14 +177,14 @@ class Game(Stage):
             startingSegments += self.ascensionBonus["startingBonusSegments"]
         self.spawnStartingSegments(startingSegments)
         ophidianName = self.saveManager.data["ophidianName"]
-        self.notify(f"{ophidianName} enters {biome['name']}. {biome['flavorText']}")
+        self.ui.notify(f"{ophidianName} enters {biome['name']}. {biome['flavorText']}")
         if (
             self.level == 1
             and self.saveManager.data["lifetimeStats"].get("highestLevelReached", 1)
             <= 1
         ):
             # until a level has been cleared, every UI says what the run is for
-            self.notify(self.goalMessage())
+            self.ui.notify(self.goalMessage())
         # after the body, so that no segment is ever laid over the pickup
         self.spawnPickup()
 
@@ -202,7 +209,7 @@ class Game(Stage):
         if self.score > best:
             self.arcadeScores.keepBest(SCORE_BOARD, self.score)
             if best > 0:
-                self.notify(f"New best score: {self.score}!")
+                self.ui.notify(f"New best score: {self.score}!")
 
     def reachMilestone(self, milestone):
         if self.arcadeScores is not None:
@@ -225,7 +232,7 @@ class Game(Stage):
                 self.saveManager.save()
                 self.level = 1
                 self.reachMilestone("ascended")
-                self.notify(
+                self.ui.notify(
                     f"The ophidian ascends! (Ascension {self.saveManager.data['ascensionLevel']})"
                 )
             else:
@@ -268,7 +275,7 @@ class Game(Stage):
         newlyUnlocked = checkForNewUnlocks(self.saveManager.data)
         if newlyUnlocked:
             for skinId in newlyUnlocked:
-                self.notify("New skin unlocked: " + getSkinName(skinId) + "!")
+                self.ui.notify("New skin unlocked: " + getSkinName(skinId) + "!")
             self.saveManager.save()
         # presentedByRenderer says a renderer is about to show this same
         # obituary as part of a frame. In graphical mode the console copy is
@@ -276,7 +283,7 @@ class Game(Stage):
         # the console *is* the screen, so the two would be one stream and the
         # obituary would appear twice in any redirected output.
         if not (presentedByRenderer and self.config.useTextUI):
-            self.printObituaryToConsole()
+            self.ui.printObituaryToConsole()
 
     def getLocation(self, entity: Entity):
         locationID = entity.getLocationID()
@@ -364,17 +371,17 @@ class Game(Stage):
                 # only the second collision in the same run actually kills
                 if self.secondWindAvailableThisRun:
                     self.secondWindAvailableThisRun = False
-                    self.notify("The ophidian narrowly survives!")
+                    self.ui.notify("The ophidian narrowly survives!")
                     return
                 # we have a collision
                 self.collision = True
-                self.say("The ophidian collides with itself and ceases to be.")
+                self.ui.say("The ophidian collides with itself and ceases to be.")
                 self.recordCurrentRun("collision", presentedByRenderer=True)
-                self.renderCollisionFrame()
-                self.holdFrame(self.config.tickSpeed * 20)
+                self.ui.renderCollisionFrame()
+                self.ui.holdFrame(self.config.tickSpeed * 20)
                 # a no-op in the text UI, whose collision frame carries the
                 # obituary; the 2D and 3D windows show a screen of their own
-                self.renderObituaryScreen()
+                self.ui.renderObituaryScreen()
                 if self.config.restartUponCollision:
                     self.checkForLevelProgressAndReinitialize()
                 else:
@@ -391,7 +398,7 @@ class Game(Stage):
             self.movePreviousSnakePart(entity)
 
         if self.config.debug:
-            self.say(
+            self.ui.say(
                 f"[EVENT]  {entity.getName()} moved to ( {newLocation.getX()} , {newLocation.getY()} )"
             )
 
@@ -424,9 +431,9 @@ class Game(Stage):
         previousSnakePartLocation = self.getLocation(previousSnakePart)
 
         if previousSnakePartLocation == -1:
-            self.say("Error: A previous snake part's location was unexpectantly -1.")
+            self.ui.say("Error: A previous snake part's location was unexpectantly -1.")
             self.gameClock.sleep(1)
-            self.quitApplication()
+            self.ui.quitApplication()
             return
 
         targetLocation = snakePart.lastPosition
@@ -615,7 +622,7 @@ class Game(Stage):
         )
         if newlyActivated:
             self.applyPowerUpEffect(powerUpType)
-        self.notify(getPowerUpDefinition(powerUpType)["activationMessage"])
+        self.ui.notify(getPowerUpDefinition(powerUpType)["activationMessage"])
 
     def applyPowerUpEffect(self, powerUpType):
         """Applies what a power-up actually does to the running game.
@@ -647,7 +654,7 @@ class Game(Stage):
         """
         for powerUpType in self.activePowerUps.expire(self.gameClock.now()):
             self.revertPowerUpEffect(powerUpType)
-            self.notify(getPowerUpDefinition(powerUpType)["expiryMessage"])
+            self.ui.notify(getPowerUpDefinition(powerUpType)["expiryMessage"])
 
     def getActivePowerUpStatuses(self):
         """One indicator record per power-up currently running.
@@ -712,7 +719,7 @@ class Game(Stage):
         self.saveManager.save()
         # apply immediately to the live snake part, not just on next restart
         self.selectedSnakePart.setColor(self.resolveSelectedCosmeticColor())
-        self.notify("Skin selected: " + getSkinName(nextCosmetic))
+        self.ui.notify("Skin selected: " + getSkinName(nextCosmetic))
 
     def togglePause(self):
         """Holds the run where it stands, or lets it go again.

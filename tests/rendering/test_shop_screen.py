@@ -10,12 +10,12 @@ from ui.shop_screen import PygameShopScreen
 
 def _makeShopScreen(game, onQuit=None):
     return PygameShopScreen(
-        game.pygame,
-        game.graphik,
-        lambda: game.gameDisplay,
+        game.ui.pygame,
+        game.ui.graphik,
+        lambda: game.ui.gameDisplay,
         game.config,
         game.saveManager,
-        onQuit or game.quitApplication,
+        onQuit or game.ui.quitApplication,
     )
 
 
@@ -26,7 +26,7 @@ def test_draw_renders_title_and_upgrade_rows(pygameGame):
 
     screen.draw(upgrades, selectedIndex=0, shopMessage=None)
 
-    surface = game.gameDisplay
+    surface = game.ui.gameDisplay
     width, height = surface.get_size()
     # background is a full-screen black fill...
     assert tuple(surface.get_at((5, 5)))[:3] == game.config.black
@@ -41,7 +41,7 @@ def test_draw_highlights_the_selected_row(pygameGame):
 
     screen.draw(upgrades, selectedIndex=1, shopMessage=None)
 
-    surface = game.gameDisplay
+    surface = game.ui.gameDisplay
     highlightColor = (60, 60, 60)
     selectedRowY = 100 + 1 * 60  # startY + selectedIndex * rowHeight, from draw()
     assert tuple(surface.get_at((30, selectedRowY)))[:3] == highlightColor
@@ -56,7 +56,7 @@ def test_draw_shows_purchase_confirmation_message(pygameGame):
     screen = _makeShopScreen(game)
     upgrades = listUpgrades()
 
-    withoutMessage = game.gameDisplay
+    withoutMessage = game.ui.gameDisplay
     screen.draw(upgrades, selectedIndex=0, shopMessage=None)
     width, height = withoutMessage.get_size()
     hintY = 100 + len(upgrades) * 60 + 10
@@ -68,7 +68,9 @@ def test_draw_shows_purchase_confirmation_message(pygameGame):
     screen.draw(
         upgrades, selectedIndex=0, shopMessage="Purchased Head Start for 10 currency."
     )
-    assert regionHasNonBackgroundPixel(game.gameDisplay, messageBand, game.config.black)
+    assert regionHasNonBackgroundPixel(
+        game.ui.gameDisplay, messageBand, game.config.black
+    )
 
 
 def test_run_navigates_purchases_and_exits_on_escape(pygameGame):

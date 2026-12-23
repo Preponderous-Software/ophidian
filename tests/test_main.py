@@ -11,6 +11,7 @@ import os
 import pygame
 
 from ophidian import Ophidian
+from ui.pygame_interface import PygameInterface
 
 MAIN_PATH = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src", "main.py"
@@ -22,13 +23,15 @@ def _runMain(monkeypatch):
 
     def recordingInit(self, *args, **kwargs):
         events.append(("init", self, args, kwargs))
+        self.ui = PygameInterface.__new__(PygameInterface)
+        self.ui.game = self
 
     async def recordingRunPygameUI(self):
         # only reached when the coroutine is awaited, not merely created
-        events.append(("runPygameUI", self))
+        events.append(("runPygameUI", self.game))
 
     monkeypatch.setattr(Ophidian, "__init__", recordingInit)
-    monkeypatch.setattr(Ophidian, "runPygameUI", recordingRunPygameUI)
+    monkeypatch.setattr(PygameInterface, "runAsync", recordingRunPygameUI)
 
     # loaded under its own name and kept out of sys.modules, so every test
     # runs the file's top level again

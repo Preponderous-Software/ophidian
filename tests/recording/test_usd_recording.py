@@ -9,10 +9,11 @@ import types
 
 import pytest
 
-import ophidian
+import ui.interface
 from food.food import Food
 from lib.pyenvlib.entity import Entity
 from ophidian import Ophidian, parseArguments
+from ui.interface import Interface
 from powerup.powerup import PowerUp, PowerUpType
 from recording.usd_recording import UsdRecording, kindOf
 from snake.snakePart import SnakePart
@@ -188,8 +189,8 @@ def test_finish_recording_closes_once_and_reports_the_ticks(
     _advance(game, 3)
     recorder = game.recording.recorder
 
-    game.finishRecording()
-    game.finishRecording()
+    game.ui.finishRecording()
+    game.ui.finishRecording()
 
     assert recorder.closed
     assert game.recording is None
@@ -205,7 +206,7 @@ def test_each_tick_records_the_board(tmp_path, monkeypatch):
 
     _advance(game, 3)
     headLocation = game.getLocation(game.selectedSnakePart)
-    game.finishRecording()
+    game.ui.finishRecording()
 
     stage = Usd.Stage.Open(str(path))
     assert (stage.GetStartTimeCode(), stage.GetEndTimeCode()) == (0, 2)
@@ -254,7 +255,7 @@ def test_a_new_run_keeps_the_recording_going(tmp_path, monkeypatch):
     # a collision or a level change starts the run's tick counter again
     game.initialize()
     _advance(game, 2)
-    game.finishRecording()
+    game.ui.finishRecording()
 
     stage = Usd.Stage.Open(str(path))
     assert (stage.GetStartTimeCode(), stage.GetEndTimeCode()) == (0, 3)
@@ -276,13 +277,13 @@ def test_quitting_writes_the_recording(tmp_path, monkeypatch):
     path = tmp_path / "run.usda"
     game = _makeGame(monkeypatch, tmp_path, recordPath=str(path))
     _advance(game, 2)
-    monkeypatch.setattr(Ophidian, "printObituaryToConsole", lambda self: None)
-    monkeypatch.setattr(Ophidian, "renderObituaryScreen", lambda self: None)
-    monkeypatch.setattr(Ophidian, "displayStatsInConsole", lambda self: None)
-    monkeypatch.setattr(ophidian, "quit", lambda: None, raising=False)
+    monkeypatch.setattr(Interface, "printObituaryToConsole", lambda self: None)
+    monkeypatch.setattr(Interface, "renderObituaryScreen", lambda self: None)
+    monkeypatch.setattr(Interface, "displayStatsInConsole", lambda self: None)
+    monkeypatch.setattr(ui.interface, "quit", lambda: None, raising=False)
     monkeypatch.setattr(builtins, "quit", lambda: None, raising=False)
 
-    game.quitApplication()
+    game.ui.quitApplication()
 
     assert path.read_text().startswith("#usda 1.0")
     assert game.recording is None

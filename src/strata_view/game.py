@@ -1,8 +1,9 @@
 """Ophidian played in a 3D Strata window (desktop only).
 
-StrataOphidian is the ordinary game with a different face: it runs the same
-rules as the text UI (no pygame display; keys go through the text UI's key
-tables), but draws each frame with Strata instead of printing to a terminal.
+StrataOphidian is the ordinary game with a different face, StrataInterface:
+it runs the same rules as the text UI (no pygame display; keys go through the
+text UI's key tables), but draws each frame with Strata instead of printing to
+a terminal.
 Nothing about how a tick plays changes - the view only reads game state.
 
 Pieces glide: each game tick hands the board's pieces to a grid3d Animator
@@ -11,11 +12,9 @@ by then, so the snake moves smoothly at any frame rate while the rules still
 step a whole cell per tick.
 """
 
-import contextlib
 import math
 import time
 
-import textui.textrenderer as textrenderer
 from controls.keybindings import (
     RESTART_SENTINEL,
     STRATA_SCANCODE_ACTIONS,
@@ -37,61 +36,16 @@ from strata_view.scene import (
     obituaryScreenLines,
 )
 from strata_view.shop import StrataShop
+from ui.interface import Interface
 
 
-class _SilentTextRenderer(textrenderer.TextRenderer):
-    """The text UI's renderer with the terminal left alone: no raw mode, no
-    printing. StrataOphidian draws everything itself."""
+class StrataInterface(Interface):
+    """The 3D window: Interface's text key tables, and no terminal."""
 
-    def enableRawMode(self):
-        pass
-
-    def disableRawMode(self):
-        pass
-
-    def clearScreen(self):
-        pass
-
-    def renderGrid(self, *args, **kwargs):
-        pass
-
-    def renderMessage(self, *args, **kwargs):
-        pass
-
-    def renderObituary(self, *args, **kwargs):
-        pass
-
-    def renderStats(self, *args, **kwargs):
-        pass
-
-    def renderHud(self, *args, **kwargs):
-        pass
-
-    def renderPauseNotice(self, *args, **kwargs):
-        pass
-
-    def renderControls(self, *args, **kwargs):
-        pass
-
-
-@contextlib.contextmanager
-def _silentTextRenderer():
-    original = textrenderer.TextRenderer
-    textrenderer.TextRenderer = _SilentTextRenderer
-    try:
-        yield
-    finally:
-        textrenderer.TextRenderer = original
-
-
-class StrataOphidian(Ophidian):
-    def __init__(
-        self, renderer=None, recordPath=None, reducedMotion=False, clock=time.monotonic
-    ):
-        # set before super().__init__, whose initialize() marks a snap
+    def __init__(self, game, renderer=None, reducedMotion=False, clock=time.monotonic):
+        # set before the game's first initialize(), which marks a snap
         self.strataSnapPieces = True
-        with _silentTextRenderer():
-            super().__init__(useTextUI=True, recordPath=recordPath)
+        super().__init__(game)
         self.renderer = renderer
         self.clock = clock
         self.strataBanner = None
@@ -104,7 +58,6 @@ class StrataOphidian(Ophidian):
         # slides pieces between ticks; reducedMotion puts them straight on
         # their cells instead
         self.strataMotion = Animator(self.cellCenter, reducedMotion=reducedMotion)
-        self.syncPieces(snap=True)
         # the upgrade shop while it's open (see openShop), and when it opened
         self.strataShop = None
         self.strataShopOpenedAt = None
@@ -112,13 +65,12 @@ class StrataOphidian(Ophidian):
     # -- motion between ticks
 
     def cellCenter(self, column, row):
-        grid = self.environment.getGrid()
+        grid = self.game.environment.getGrid()
         return cellCenter(column, row, grid.getColumns(), grid.getRows())
 
-    def initialize(self):
+    def boardChanged(self, biome):
         """A new run or level: the next pieces go straight onto their cells
         rather than sliding over from the old board."""
-        super().initialize()
         self.strataSnapPieces = True
 
     def syncPieces(self, snap=False, tickSeconds=0.0):
@@ -130,7 +82,10 @@ class StrataOphidian(Ophidian):
         snap = snap or self.strataSnapPieces
         self.strataSnapPieces = False
         self.strataMotion.update(
-            boardPieces(self), self.clock(), 0.0 if snap else tickSeconds, snap=snap
+            boardPieces(self.game),
+            self.clock(),
+            0.0 if snap else tickSeconds,
+            snap=snap,
         )
 
     def piecePositions(self, now=None):
@@ -153,7 +108,7 @@ class StrataOphidian(Ophidian):
             return
         started = time.perf_counter()
         scene = buildScene(
-            self,
+            self.game,
             self.renderer.width,
             self.renderer.height,
             positions=self.piecePositions(now),
@@ -168,9 +123,9 @@ class StrataOphidian(Ophidian):
         held for 20 ticks before the obituary screen. Here the game's own
         death line and the obituary are written over it as well."""
         lines = [COLLISION_CAPTION]
-        if self.lastObituary is not None:
+        if self.game.lastObituary is not None:
             lines += [""] + formatObituaryScreen(
-                self.lastObituary, self.saveManager.data["lifetimeStats"]
+                self.game.lastObituary, self.game.saveManager.data["lifetimeStats"]
             )
         self.strataOverlayLines = lines
         self.renderFrame()
@@ -178,15 +133,13 @@ class StrataOphidian(Ophidian):
     def obituaryScreen(self):
         """(lines, footer) for the obituary screen: the 2D screen's lines
         (formatObituaryScreen) and what happens next."""
-        return obituaryScreenLines(self)
+        return obituaryScreenLines(self.game)
 
     def renderObituaryScreen(self):
         """The 2D window's obituary screen, in 3D: after a death (once the
         red collision frame has been held) and on the way out, the obituary
-        and lifetime chronicle over the whole window for 1.5 seconds. The
-        base class skips it in text mode, which this window runs the rules
-        in, so it is drawn here."""
-        if self.lastObituary is None:
+        and lifetime chronicle over the whole window for 1.5 seconds."""
+        if self.game.lastObituary is None:
             return
         self.strataObituaryScreen = self.obituaryScreen()
         self.renderFrame()
@@ -206,28 +159,28 @@ class StrataOphidian(Ophidian):
         if self.renderer is None or not self.renderer.isWindow:
             return
         until = time.monotonic() + seconds
-        while time.monotonic() < until and (self.running or not whileRunning):
+        while time.monotonic() < until and (self.game.running or not whileRunning):
             for event in self.renderer.pollEvents():
                 if event.type == self.renderer.strata.EVENT_QUIT:
-                    if self.collision:
+                    if self.game.collision:
                         # the run on screen is already recorded; see
                         # quitApplication
                         self.strataClosedOnDeath = True
-                    if not self.running:
+                    if not self.game.running:
                         return  # closing again while it closes: go now
-                    self.running = False
+                    self.game.running = False
             self.renderFrame()
             time.sleep(1 / 60)
 
     # -- one tick, shared by the window loop and the snapshot tool
 
     def playTick(self):
-        """One step of the game, as runTextUI plays it, minus its terminal I/O."""
-        if not self.paused:
-            self.updatePowerUps()
-            self.moveSelectedSnakePart()
+        """One step of the game, as TextInterface.run plays it, minus its terminal I/O."""
+        if not self.game.paused:
+            self.game.updatePowerUps()
+            self.game.moveSelectedSnakePart()
         self.strataBanner = self.uiBanner.current()
-        self.advanceTick()
+        self.game.advanceTick()
         self.syncPieces(tickSeconds=self.tickSeconds())
 
     def handleScancode(self, scancode):
@@ -259,7 +212,7 @@ class StrataOphidian(Ophidian):
 
     def handleStrataPointer(self, downAt, upAt):
         """Mouse or touch steering, as the 2D window has it
-        (Ophidian.handlePointerGesture): a swipe turns the way it travelled,
+        (PygameInterface.handlePointerGesture): a swipe turns the way it travelled,
         a tap turns towards where it landed, measured from the snake's head
         as it appears on screen. The camera looks north across the board, so
         screen right is east and screen up is north, as in 2D."""
@@ -268,22 +221,24 @@ class StrataOphidian(Ophidian):
         dx = upAt[0] - downAt[0]
         dy = upAt[1] - downAt[1]
         if math.hypot(dx, dy) < SWIPE_THRESHOLD_PIXELS:
-            head = headScreenPosition(self, self.renderer.width, self.renderer.height)
+            head = headScreenPosition(
+                self.game, self.renderer.width, self.renderer.height
+            )
             if head is None:
                 return
             dx = upAt[0] - head[0]
             dy = upAt[1] - head[1]
         direction = directionTowards(dx, dy)
         if direction is not None:
-            self.setDirectionIfAllowed(direction)
+            self.game.setDirectionIfAllowed(direction)
 
     # -- the upgrade shop, drawn over the board (strata_view/shop.py)
 
     def openShop(self):
         """The 3D window's shop: the same upgrades, keys and purchase rule as
         the 2D and terminal shops, drawn over the board. The board is held
-        while it's open (runStrataWindow skips ticks)."""
-        self.strataShop = StrataShop(self.saveManager)
+        while it's open (run skips ticks)."""
+        self.strataShop = StrataShop(self.game.saveManager)
         self.strataShopOpenedAt = time.time()
 
     def closeShop(self):
@@ -291,28 +246,28 @@ class StrataOphidian(Ophidian):
         as the other UIs' shops do (restorePowerUpTimeSpentAway)."""
         self.strataShop = None
         if self.strataShopOpenedAt is not None:
-            self.restorePowerUpTimeSpentAway(self.strataShopOpenedAt)
+            self.game.restorePowerUpTimeSpentAway(self.strataShopOpenedAt)
         self.strataShopOpenedAt = None
 
     def quitApplication(self):
-        """Leaving, as in the base game, except after the window was closed
+        """Leaving, as in Interface, except after the window was closed
         on a death: that run was recorded when it died, and the new run
         started behind the death screens was never played, so nothing more
         is recorded and no second obituary is shown."""
         if self.strataClosedOnDeath:
-            self.collision = True  # the base skips recording a run then
+            self.game.collision = True  # the base skips recording a run then
         super().quitApplication()
 
     # -- the window loop
 
-    def runStrataWindow(self):
+    def run(self):
         strata = self.renderer.strata
         nextTick = time.monotonic()
         pointerDownAt = None
-        while self.running:
+        while self.game.running:
             for event in self.renderer.pollEvents():
                 if event.type == strata.EVENT_QUIT:
-                    self.running = False
+                    self.game.running = False
                 elif event.type == strata.EVENT_KEY_DOWN and not event.repeat:
                     if self.handleScancode(event.scancode) is not None:
                         # a restart: show the fresh board before moving it
@@ -325,7 +280,7 @@ class StrataOphidian(Ophidian):
                     pointerDownAt = None
                 elif event.type == strata.EVENT_RESIZED:
                     self.renderer.resize(event.width, event.height)
-            if not self.running:
+            if not self.game.running:
                 break
             now = time.monotonic()
             if self.strataShop is not None:
@@ -335,12 +290,27 @@ class StrataOphidian(Ophidian):
                 self.playTick()
                 nextTick = now + (
                     self.config.tickSpeed
-                    if self.paused or self.config.limitTickSpeed
+                    if self.game.paused or self.config.limitTickSpeed
                     else 0
                 )
             self.renderFrame()
             time.sleep(1 / 120)
         self.quitApplication()
+
+
+class StrataOphidian(Ophidian):
+    """Ophidian with the 3D window for its interface."""
+
+    def __init__(
+        self, renderer=None, recordPath=None, reducedMotion=False, clock=time.monotonic
+    ):
+        self.strataOptions = (renderer, reducedMotion, clock)
+        super().__init__(useTextUI=True, recordPath=recordPath)
+        # once there is a board to put them on
+        self.ui.syncPieces(snap=True)
+
+    def createInterface(self):
+        return StrataInterface(self, *self.strataOptions)
 
 
 def runStrataGame(recordPath=None, reducedMotion=False):
@@ -358,6 +328,6 @@ def runStrataGame(recordPath=None, reducedMotion=False):
     try:
         StrataOphidian(
             renderer=renderer, recordPath=recordPath, reducedMotion=reducedMotion
-        ).runStrataWindow()
+        ).run()
     finally:
         renderer.close()

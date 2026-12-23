@@ -15,6 +15,7 @@ from powerup.powerup import PowerUpType
 from textui.textrenderer import TextRenderer
 
 from ophidian import Ophidian
+from ui.text_interface import TextInterface
 
 
 def _makeGame(monkeypatch, tmp_path):
@@ -33,10 +34,10 @@ def test_a_new_game_starts_unpaused(tmp_path, monkeypatch):
 def test_space_toggles_the_pause_in_the_text_ui(tmp_path, monkeypatch):
     game = _makeGame(monkeypatch, tmp_path)
 
-    assert game.handleKeyDownEvent(" ") is None
+    assert game.ui.handleKeyDownEvent(" ") is None
     assert game.paused is True
 
-    assert game.handleKeyDownEvent(" ") is None
+    assert game.ui.handleKeyDownEvent(" ") is None
     assert game.paused is False
 
 
@@ -47,7 +48,7 @@ def test_pausing_does_not_signal_a_restart(tmp_path, monkeypatch):
     game = _makeGame(monkeypatch, tmp_path)
     board = game.environment
 
-    assert game.handleKeyDownEvent(" ") != RESTART_SENTINEL
+    assert game.ui.handleKeyDownEvent(" ") != RESTART_SENTINEL
 
     assert game.environment is board
 
@@ -90,7 +91,7 @@ def test_the_text_loop_does_not_move_a_paused_snake(tmp_path, monkeypatch):
     monkeypatch.setattr(TextRenderer, "renderStats", lambda self, *args: None)
     monkeypatch.setattr(TextRenderer, "renderHud", lambda self, *args: None)
     monkeypatch.setattr(TextRenderer, "renderControls", lambda self: None)
-    monkeypatch.setattr(Ophidian, "quitApplication", lambda self: None)
+    monkeypatch.setattr(TextInterface, "quitApplication", lambda self: None)
     monkeypatch.setattr(time, "sleep", lambda seconds: None)
 
     # pause on the first frame, quit on the second: without the pause the
@@ -106,7 +107,7 @@ def test_the_text_loop_does_not_move_a_paused_snake(tmp_path, monkeypatch):
         Ophidian, "moveEntity", lambda self, entity, direction: moves.append(direction)
     )
 
-    game.runTextUI()
+    game.ui.run()
 
     assert moves == []
     assert game.tick == 0
@@ -121,7 +122,7 @@ def test_the_text_loop_neither_expires_nor_announces_power_ups_while_held(
     monkeypatch.setattr(TextRenderer, "renderStats", lambda self, *args: None)
     monkeypatch.setattr(TextRenderer, "renderHud", lambda self, *args: None)
     monkeypatch.setattr(TextRenderer, "renderControls", lambda self: None)
-    monkeypatch.setattr(Ophidian, "quitApplication", lambda self: None)
+    monkeypatch.setattr(TextInterface, "quitApplication", lambda self: None)
     monkeypatch.setattr(time, "sleep", lambda seconds: None)
     # already held before the loop starts, because the power-up step comes
     # first in the frame and would otherwise get one unheld pass at it
@@ -136,7 +137,7 @@ def test_the_text_loop_neither_expires_nor_announces_power_ups_while_held(
         lambda self, timeout=0: keys.pop(0) if keys else None,
     )
 
-    game.runTextUI()
+    game.ui.run()
 
     assert game.activePowerUps.isActive(PowerUpType.SPEED) is True
 
@@ -163,7 +164,7 @@ def test_restarting_a_held_run_starts_the_new_one_unpaused(tmp_path, monkeypatch
     game = _makeGame(monkeypatch, tmp_path)
     game.togglePause()
 
-    game.handleKeyDownEvent("r")
+    game.ui.handleKeyDownEvent("r")
 
     assert game.paused is False
     assert game.pausedAt is None

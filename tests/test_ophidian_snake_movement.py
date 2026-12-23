@@ -258,7 +258,7 @@ def test_a_segment_that_is_not_on_the_grid_quits_the_game(tmp_path, monkeypatch)
     slept = []
     monkeypatch.setattr(time, "sleep", lambda seconds: slept.append(seconds))
     quits = []
-    monkeypatch.setattr(game, "quitApplication", lambda: quits.append("quit"))
+    monkeypatch.setattr(game.ui, "quitApplication", lambda: quits.append("quit"))
 
     game.moveEntity(game.selectedSnakePart, 0)
 

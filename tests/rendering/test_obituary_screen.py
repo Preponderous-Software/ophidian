@@ -2,7 +2,7 @@ import pygame
 
 from conftest import regionHasNonBackgroundPixel
 
-from ophidian import OBITUARY_FONT_NAME, OBITUARY_FONT_SIZE
+from ui.pygame_interface import OBITUARY_FONT_NAME, OBITUARY_FONT_SIZE
 
 
 def test_render_obituary_screen_draws_text_over_a_black_overlay(
@@ -14,9 +14,9 @@ def test_render_obituary_screen_draws_text_over_a_black_overlay(
     game.recordCurrentRun("collision")
     assert game.lastObituary is not None
 
-    game.renderObituaryScreen()
+    game.ui.renderObituaryScreen()
 
-    surface = game.gameDisplay
+    surface = game.ui.gameDisplay
     width, height = surface.get_size()
 
     # the overlay fills the whole display with black...
@@ -39,13 +39,13 @@ def test_render_obituary_screen_draws_no_line_wider_than_the_window(
     monkeypatch.setattr("time.sleep", lambda seconds: None)
 
     drawnLines = []
-    originalDrawText = game.graphik.drawText
+    originalDrawText = game.ui.graphik.drawText
 
     def recordDrawText(text, xpos, ypos, size, color):
         drawnLines.append(text)
         originalDrawText(text, xpos, ypos, size, color)
 
-    monkeypatch.setattr(game.graphik, "drawText", recordDrawText)
+    monkeypatch.setattr(game.ui.graphik, "drawText", recordDrawText)
 
     game.lastObituary = {
         "name": "Jormungandr",
@@ -55,9 +55,9 @@ def test_render_obituary_screen_draws_no_line_wider_than_the_window(
         "score": 18,
         "causeOfDeath": "quit",
     }
-    game.renderObituaryScreen()
+    game.ui.renderObituaryScreen()
 
-    width, _ = game.gameDisplay.get_size()
+    width, _ = game.ui.gameDisplay.get_size()
     font = pygame.font.Font(OBITUARY_FONT_NAME, OBITUARY_FONT_SIZE)
     assert drawnLines
     for line in drawnLines:
@@ -75,4 +75,4 @@ def test_render_obituary_screen_is_a_noop_before_any_run_ends(pygameGame):
     assert game.lastObituary is None
 
     # should not raise even though there's nothing to show yet
-    game.renderObituaryScreen()
+    game.ui.renderObituaryScreen()

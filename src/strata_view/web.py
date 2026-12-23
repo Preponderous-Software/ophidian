@@ -1,9 +1,9 @@
 """Ophidian's 3D view in the browser (the arcade's pygbag build).
 
-The browser game is the 2D game, Ophidian's async pygame loop, and the
+The browser game is the 2D game, PygameInterface's async pygame loop, and the
 page's 2D/3D button (graphik's pygbag template) only changes how it is
 shown. The page starts in 3D, as the desktop does, unless the player chose
-2D there before (or the address says ?view=2d). While 3D is on, WebOphidian sends what the desktop 3D window draws
+2D there before (or the address says ?view=2d). While 3D is on, WebInterface sends what the desktop 3D window draws
 (strata_view.scene: the board, the snake and pickups, the HUD) to the page's
 Strata grid relay through graphik's Grid3DWebView, once a frame of the 2D
 loop. The rules, keys, timers and screens stay the 2D game's own, so the
@@ -67,6 +67,7 @@ from strata_view.scene import (
     obituaryScreenLines,
 )
 from strata_view.shop import StrataShop
+from ui.pygame_interface import PygameInterface
 from ui.shop_screen import PygameShopScreen
 
 VIEW_TITLE = "Ophidian (3D)"
@@ -163,27 +164,31 @@ class _ShopScreenIn3D(PygameShopScreen):
     """The 2D shop, which also shows itself in the 3D view while that is on:
     the same loop, keys and purchase rule, so the two can't drift."""
 
-    def __init__(self, game, *args):
+    def __init__(self, interface, *args):
         super().__init__(*args)
-        self.game = game
+        self.interface = interface
 
     def draw(self, upgrades, selectedIndex, shopMessage=None):
         super().draw(upgrades, selectedIndex, shopMessage)
-        self.game.drawTouchKeys2D()
-        self.game.showShopIn3D(upgrades, selectedIndex, shopMessage)
+        self.interface.drawTouchKeys2D()
+        self.interface.showShopIn3D(upgrades, selectedIndex, shopMessage)
 
     def handleOtherEvent(self, event):
         """A press on the shop's on-screen keys in 2D (in 3D they are read
         from the relay, showShopIn3D)."""
-        if event.type == self.pygame.MOUSEBUTTONDOWN and not self.game.pointerOn3D():
-            self.game.pressTouchKey2D(event.pos)
+        if (
+            event.type == self.pygame.MOUSEBUTTONDOWN
+            and not self.interface.pointerOn3D()
+        ):
+            self.interface.pressTouchKey2D(event.pos)
 
 
-class WebOphidian(Ophidian):
-    """The browser game, with the page's 3D view when the player asks."""
+class WebInterface(PygameInterface):
+    """The browser game's window, with the page's 3D view when the player
+    asks."""
 
-    def __init__(self, page=None, **kwargs):
-        # set before super().__init__, whose initialize() marks a snap
+    def __init__(self, game, page=None):
+        # set before super().__init__, which opens the window
         self.page = page if page is not None else BrowserPage()
         self.view3d = None
         self.forget3D()
@@ -215,7 +220,7 @@ class WebOphidian(Ophidian):
         # a press that went down on an on-screen key in 3D: its release is
         # the key's too, not a gesture
         self.swallowRelease = False
-        super().__init__(**kwargs)
+        super().__init__(game)
 
     # -- the on-screen keys (touch screens)
 
@@ -414,7 +419,7 @@ class WebOphidian(Ophidian):
             self.pygame.event.post(event)
 
     def handlePointerGesture(self, downAt, upAt):
-        """A press on the 3D view is the 2D rule (Ophidian.
+        """A press on the 3D view is the 2D rule (PygameInterface.
         handlePointerGesture) with the head where the 3D view draws it: a
         swipe turns the way it travelled, a tap towards where it landed.
         The camera looks north across the board, so screen right is east
@@ -428,7 +433,7 @@ class WebOphidian(Ophidian):
         dx = upAt[0] - downAt[0]
         dy = upAt[1] - downAt[1]
         if math.hypot(dx, dy) < SWIPE_THRESHOLD_PIXELS:
-            location = self.getLocation(self.selectedSnakePart)
+            location = self.game.getLocation(self.game.selectedSnakePart)
             if location == -1:
                 return
             # where the view draws the head, with its camera (and insets)
@@ -441,7 +446,7 @@ class WebOphidian(Ophidian):
             dy = upAt[1] - head[1]
         direction = directionTowards(dx, dy)
         if direction is not None:
-            self.setDirectionIfAllowed(direction)
+            self.game.setDirectionIfAllowed(direction)
 
     def pointerOn3D(self):
         """True while presses come from the 3D view's canvas: it takes the
@@ -453,8 +458,8 @@ class WebOphidian(Ophidian):
         """Sends the 3D view what changed since the last frame: the board
         (a new level, the red collision tint), the pieces, the HUD."""
         view = self.view3d
-        grid = self.environment.getGrid()
-        tint = COLLISION_TINT if self.collision else None
+        grid = self.game.environment.getGrid()
+        tint = COLLISION_TINT if self.game.collision else None
         board = (grid.getColumns(), grid.getRows(), tint)
         self.frameBoard3D()
         if board != self.sent3DBoard:
@@ -462,7 +467,7 @@ class WebOphidian(Ophidian):
             self.sent3DBoard = board
             self.sent3DPieces = None
             self.snap3D = True
-        pieces = boardPieces(self)
+        pieces = boardPieces(self.game)
         if pieces != self.sent3DPieces or self.snap3D:
             view.setPieces(pieces, tickSeconds=self.slideSeconds(), snap=self.snap3D)
             self.sent3DPieces = pieces
@@ -486,7 +491,7 @@ class WebOphidian(Ophidian):
     def hudFor(self, width, height):
         """The 3D HUD (strata_view.scene's), laid out above any on-screen
         keys."""
-        return hudOverlay(self, width, height - self.touchBand3D())
+        return hudOverlay(self.game, width, height - self.touchBand3D())
 
     def sendHud(self, labels, panels):
         if self.touch and self.view3d is not None:
@@ -505,10 +510,10 @@ class WebOphidian(Ophidian):
         or not at all with the speed limit off (a tick every frame)."""
         return self.config.tickSpeed if self.config.limitTickSpeed else 0.0
 
-    def initialize(self):
+    def boardChanged(self, biome):
         """A new run or level: its pieces appear on their cells rather than
         sliding over from the old board."""
-        super().initialize()
+        super().boardChanged(biome)
         self.snap3D = True
 
     # -- what the 2D game draws on its own canvas, drawn in 3D as well
@@ -529,7 +534,7 @@ class WebOphidian(Ophidian):
                 self.graphik,
                 lambda: self.gameDisplay,
                 self.config,
-                self.saveManager,
+                self.game.saveManager,
                 self.quitApplication,
             ).run()
         finally:
@@ -548,7 +553,7 @@ class WebOphidian(Ophidian):
         if self.view3d is None:
             self.strataShop = None
             return
-        shop = StrataShop(self.saveManager)
+        shop = StrataShop(self.game.saveManager)
         shop.upgrades = upgrades
         shop.selectedIndex = selectedIndex
         shop.message = message
@@ -566,29 +571,29 @@ class WebOphidian(Ophidian):
         """The 2D death frame, and the 3D one held with it: the red board
         with the death line and the obituary over it."""
         super().renderCollisionFrame()
-        if self.view3d is not None and self.lastObituary is not None:
-            lines = [COLLISION_CAPTION, ""] + obituaryScreenLines(self)[0]
+        if self.view3d is not None and self.game.lastObituary is not None:
+            lines = [COLLISION_CAPTION, ""] + obituaryScreenLines(self.game)[0]
             self.pending3D = self.picture3D(overlayLines=lines)
 
     def renderObituaryScreen(self):
         """The 2D obituary screen, and the same lines over the 3D board."""
-        if self.view3d is not None and self.lastObituary is not None:
-            self.pending3D = self.picture3D(obituary=obituaryScreenLines(self))
+        if self.view3d is not None and self.game.lastObituary is not None:
+            self.pending3D = self.picture3D(obituary=obituaryScreenLines(self.game))
         super().renderObituaryScreen()
 
     def picture3D(self, overlayLines=None, obituary=None):
         """What the 3D view shows of this moment, kept to show later (the
         2D loop shows held frames after the board has moved on)."""
-        grid = self.environment.getGrid()
+        grid = self.game.environment.getGrid()
         self.strataOverlayLines, self.strataObituaryScreen = overlayLines, obituary
         try:
             labels, panels = self.hudFor(self.view3d.width, self.view3d.height)
         finally:
             self.strataOverlayLines = self.strataObituaryScreen = None
-        tint = COLLISION_TINT if self.collision else None
+        tint = COLLISION_TINT if self.game.collision else None
         return (
             (grid.getColumns(), grid.getRows(), tint),
-            boardPieces(self),
+            boardPieces(self.game),
             labels,
             panels,
         )
@@ -624,3 +629,14 @@ class WebOphidian(Ophidian):
         view.setPieces(pieces, snap=True)
         self.sent3DBoard, self.sent3DPieces = (columns, rows, tint), pieces
         self.sendHud(labels, panels)
+
+
+class WebOphidian(Ophidian):
+    """Ophidian with the browser's interface."""
+
+    def __init__(self, page=None, **kwargs):
+        self.page = page
+        super().__init__(**kwargs)
+
+    def createInterface(self):
+        return WebInterface(self, self.page)

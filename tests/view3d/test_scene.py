@@ -84,7 +84,7 @@ def test_a_real_game_maps_to_a_board_a_snake_a_glowing_pickup_and_a_hud(game):
 
 def test_the_paused_notice_and_the_obituary_get_a_backdrop(game):
     game.paused = True
-    game.strataOverlayLines = ["== Obituary ==", "It ended."]
+    game.ui.strataOverlayLines = ["== Obituary ==", "It ended."]
     built = scene.buildScene(game, 900, 700)
     texts = [label.text for label in built.labels]
     assert "Paused (space to resume)" in texts and "It ended." in texts
@@ -95,7 +95,7 @@ def test_the_paused_notice_and_the_obituary_get_a_backdrop(game):
 
 def test_arrow_keys_steer_through_the_text_ui_key_tables(game):
     game.selectedSnakePart.setDirection(DIRECTION_UP)
-    game.handleScancode(79)  # Right arrow
+    game.ui.handleScancode(79)  # Right arrow
     assert game.selectedSnakePart.getDirection() == DIRECTION_RIGHT
     assert STRATA_SCANCODE_KEYS[80] == "a"
 
@@ -107,26 +107,26 @@ def test_the_shop_opens_buys_and_closes_in_the_3d_window(game):
     game.saveManager.data["currency"] = 100
     game.saveManager.data["purchasedUpgrades"] = []
     game.saveManager.save = lambda: None  # keep the test off the disk
-    assert game.handleScancode(19) == RESTART_SENTINEL  # P opens it
-    assert game.strataShop is not None
+    assert game.ui.handleScancode(19) == RESTART_SENTINEL  # P opens it
+    assert game.ui.strataShop is not None
     texts = [label.text for label in hudOverlay(game, 900, 700)[0]]
     assert "Ophidian Shop" in texts and "Currency: 100" in texts
-    game.handleScancode(81)  # Down: the second upgrade
-    game.handleScancode(40)  # Enter: buy it
-    bought = game.strataShop.upgrades[1]
+    game.ui.handleScancode(81)  # Down: the second upgrade
+    game.ui.handleScancode(40)  # Enter: buy it
+    bought = game.ui.strataShop.upgrades[1]
     assert bought["id"] in game.saveManager.data["purchasedUpgrades"]
     assert game.saveManager.data["currency"] == 100 - bought["cost"]
-    assert game.handleScancode(41) == RESTART_SENTINEL  # Esc closes it
-    assert game.strataShop is None
+    assert game.ui.handleScancode(41) == RESTART_SENTINEL  # Esc closes it
+    assert game.ui.strataShop is None
     assert game.running  # Esc in the shop closes it; it doesn't quit
 
 
 def test_the_board_holds_while_the_shop_is_open(game):
     game.saveManager.save = lambda: None
-    game.openShop()
+    game.ui.openShop()
     tick = game.tick
     # runStrataWindow skips playTick while the shop is open; check the guard
-    assert game.strataShop is not None and game.tick == tick
+    assert game.ui.strataShop is not None and game.tick == tick
 
 
 def test_a_tick_moves_the_snake_without_touching_a_terminal(game, capsys):
@@ -140,7 +140,7 @@ def test_a_tick_moves_the_snake_without_touching_a_terminal(game, capsys):
     else:
         game.selectedSnakePart.setDirection(DIRECTION_LEFT)
     before = game.selectedSnakePart.getLocationID()
-    game.playTick()
+    game.ui.playTick()
     assert game.tick == 1
     assert game.selectedSnakePart.getLocationID() != before
     assert "\x1b[" not in capsys.readouterr().out  # nothing drew to the terminal
@@ -154,8 +154,8 @@ def test_renders_a_frame_headless(game, tmp_path):
     except Exception as error:  # no strata-engine, no libstrata, no EGL
         pytest.skip("Strata can't load here: %s" % error)
     try:
-        game.renderer = renderer
-        game.renderFrame(present=False)
+        game.ui.renderer = renderer
+        game.ui.renderFrame(present=False)
         path = tmp_path / "frame.png"
         renderer.savePng(str(path))
         assert path.stat().st_size > 1000
@@ -183,9 +183,9 @@ def test_the_speed_limit_key_says_which_way_it_went(game):
     from controls.keybindings import ACTION_TOGGLE_TICK_SPEED_LIMIT
 
     before = game.config.limitTickSpeed
-    game.performAction(ACTION_TOGGLE_TICK_SPEED_LIMIT)
+    game.ui.performAction(ACTION_TOGGLE_TICK_SPEED_LIMIT)
     assert game.config.limitTickSpeed is not before
-    assert game.uiBanner.current().startswith("Speed limit")
+    assert game.ui.uiBanner.current().startswith("Speed limit")
 
 
 def test_3d_is_the_default_on_linux_and_windows_desktops():
@@ -219,7 +219,7 @@ def test_a_tap_steers_towards_where_it_landed_from_the_head_on_screen(game):
     class _Size:
         width, height = 900, 700
 
-    game.renderer = _Size()
+    game.ui.renderer = _Size()
     game.selectedSnakePart.setDirection(DIRECTION_LEFT)
     game.changedDirectionThisTick = False
     head = headScreenPosition(game, 900, 700)
@@ -228,7 +228,7 @@ def test_a_tap_steers_towards_where_it_landed_from_the_head_on_screen(game):
     from controls.keybindings import DIRECTION_UP
 
     game.selectedSnakePart.setDirection(DIRECTION_UP)
-    game.handleStrataPointer((head[0] + 200, head[1]), (head[0] + 202, head[1]))
+    game.ui.handleStrataPointer((head[0] + 200, head[1]), (head[0] + 202, head[1]))
     assert game.selectedSnakePart.getDirection() == DIRECTION_RIGHT
 
 
@@ -238,10 +238,10 @@ def test_a_swipe_steers_the_way_it_travelled(game):
     class _Size:
         width, height = 900, 700
 
-    game.renderer = _Size()
+    game.ui.renderer = _Size()
     game.selectedSnakePart.setDirection(DIRECTION_LEFT)
     game.changedDirectionThisTick = False
-    game.handleStrataPointer((400, 200), (405, 320))  # a swipe downwards
+    game.ui.handleStrataPointer((400, 200), (405, 320))  # a swipe downwards
     assert game.selectedSnakePart.getDirection() == DIRECTION_DOWN
 
 
@@ -297,10 +297,10 @@ def test_f11_without_a_fullscreen_capable_strata_says_so(game):
         def setFullscreen(self, enabled):
             return False
 
-    game.renderer = _OldRenderer()
-    game.handleScancode(68)  # F11
+    game.ui.renderer = _OldRenderer()
+    game.ui.handleScancode(68)  # F11
     assert game.config.fullscreen is False
-    assert "Fullscreen" in game.strataBanner
+    assert "Fullscreen" in game.ui.strataBanner
 
 
 def test_a_dark_power_up_line_is_lifted_so_it_reads_on_the_dark_backdrop(game):
@@ -323,7 +323,9 @@ def test_a_dark_power_up_line_is_lifted_so_it_reads_on_the_dark_backdrop(game):
             "color": (255, 215, 0),
         },
     ]
-    labels = {label.text.split(":")[0]: label for label in hudOverlay(game, 900, 700)[0]}
+    labels = {
+        label.text.split(":")[0]: label for label in hudOverlay(game, 900, 700)[0]
+    }
     blue = labels["[>] Speed boost"].color
     assert luminance(blue) >= HUD_TEXT_MIN_LUMINANCE - 1e-6
     assert blue[2] > blue[0] and blue[2] > blue[1]  # still reads as blue
@@ -349,10 +351,10 @@ def test_food_wears_a_stem_and_leaf_so_it_never_reads_as_a_body_segment():
 
 def test_the_death_frames_box_stays_above_the_banner_on_a_phone(game):
     # on a phone the box ran down under the story banner's line
-    game.strataBanner = "Skin selected: Default"
-    game.strataOverlayLines = ["The ophidian collides with itself and ceases to be."] + [
-        "line %d of a long obituary" % i for i in range(30)
-    ]
+    game.ui.strataBanner = "Skin selected: Default"
+    game.ui.strataOverlayLines = [
+        "The ophidian collides with itself and ceases to be."
+    ] + ["line %d of a long obituary" % i for i in range(30)]
     labels, panels = scene.hudOverlay(game, 390, 844)
     box = [p for p in panels if p.color == (0.05, 0.03, 0.03, 0.78)][0]
     banner = [l for l in labels if l.text.startswith("Skin selected")][0]

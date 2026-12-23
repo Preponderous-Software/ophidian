@@ -159,9 +159,7 @@ def _foodStem(piece, x, z, baseY):
     top = baseY + FOOD_HEIGHT
     return [
         Shape(CYLINDER, (x, top + 0.07, z), (0.09, 0.24, 0.09), rgba(STEM_COLOR)),
-        Shape(
-            SPHERE, (x + 0.14, top + 0.08, z), (0.30, 0.08, 0.16), rgba(LEAF_COLOR)
-        ),
+        Shape(SPHERE, (x + 0.14, top + 0.08, z), (0.30, 0.08, 0.16), rgba(LEAF_COLOR)),
     ]
 
 
@@ -432,7 +430,7 @@ def levelProgress(game):
 
 
 def progressColor(fraction, required):
-    """The 2D progress bar's colour rule (Ophidian.runPygameFrames)."""
+    """The 2D progress bar's colour rule (PygameInterface.runPygameFrames)."""
     if fraction < required / 2:
         return PROGRESS_RED
     if fraction < required:
@@ -532,18 +530,18 @@ def sizeBeside(text, x, y, pixelSize, area, smallest=SMALLEST_TEXT):
 def hudOverlay(game, width, height):
     """Screen text, and the panels behind it, for the game's current state.
 
-    A game may set `strataControlsHint` to its own controls line (the
+    The game's interface may set `strataControlsHint` to its own controls line (the
     browser's names swipes and taps and has no quit key), and
     `strataKeepClear` to the area (x, y, width, height) of a button over the
     view (the browser page's 2D/3D button), which the text then stays out
     from under."""
-    keepClear = getattr(game, "strataKeepClear", None)
-    screen = getattr(game, "strataObituaryScreen", None)
+    keepClear = getattr(game.ui, "strataKeepClear", None)
+    screen = getattr(game.ui, "strataObituaryScreen", None)
     if screen is not None:
         # replaces the HUD, as the 2D obituary screen replaces the board
         lines, footer = screen
         return obituaryScreenOverlay(lines, footer, width, height, keepClear)
-    shop = getattr(game, "strataShop", None)
+    shop = getattr(game.ui, "strataShop", None)
     if shop is not None:
         # The shop replaces the HUD: Strata draws every panel before any
         # text, so HUD text would otherwise show through the shop's backdrop.
@@ -625,7 +623,7 @@ def hudOverlay(game, width, height):
     bottom = height - PROGRESS_BAR_HEIGHT - 6
     showControls = game.paused or game.tick < CONTROLS_HINT_TICKS
     if showControls:
-        hint = getattr(game, "strataControlsHint", None) or STRATA_CONTROLS_HINT
+        hint = getattr(game.ui, "strataControlsHint", None) or STRATA_CONTROLS_HINT
         if narrow:
             # wrapped at its " | " breaks rather than cut, so every control
             # can be read on a phone
@@ -635,7 +633,7 @@ def hudOverlay(game, width, height):
         for line in reversed(hintLines):
             bottom -= 20
             labels.append(Label(line, 18, bottom, CONTROLS_HINT_SIZE, DIM_TEXT_COLOR))
-    banner = getattr(game, "strataBanner", None)
+    banner = getattr(game.ui, "strataBanner", None)
     # the top of what is drawn along the bottom (the banner, else the controls)
     footerTop = bottom
     if banner:
@@ -671,7 +669,9 @@ def hudOverlay(game, width, height):
             )
         )
         labels.append(Label(text, width / 2 - 14 * len(text) / 2, height / 2, 26))
-    overlay = wrapToWindow(getattr(game, "strataOverlayLines", None) or [], width, 18)
+    overlay = wrapToWindow(
+        getattr(game.ui, "strataOverlayLines", None) or [], width, 18
+    )
     # below the HUD's lines (score, level, upgrades, running power-ups), so
     # it covers none of them
     top = max(90, lineY + 4)
