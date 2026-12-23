@@ -303,7 +303,7 @@ def test_a_new_segment_lands_on_an_empty_neighbor_off_the_heading(
     head.setDirection(0)
     offered = []
     monkeypatch.setattr(
-        "ophidian.random.choice",
+        "random.choice",
         lambda candidates: offered.append(candidates) or candidates[0],
     )
 
@@ -401,7 +401,7 @@ def test_a_walled_in_tail_stacks_on_the_body_rather_than_cover_a_pickup(
     game.environment.addEntityToLocation(makePickup(), grid.getLeft(edge))
     game.environment.addEntityToLocation(SnakePart((2, 2, 2)), grid.getDown(edge))
     game.environment.addEntityToLocation(SnakePart((3, 3, 3)), grid.getRight(edge))
-    monkeypatch.setattr("ophidian.random.choice", lambda candidates: candidates[0])
+    monkeypatch.setattr("random.choice", lambda candidates: candidates[0])
 
     game.spawnSnakePart(head, head.getColor())
 
@@ -443,7 +443,7 @@ def test_a_body_segment_grows_away_from_the_cell_the_head_is_facing(
     tail = _attachSegmentBehind(game, head, grid.getLocationByCoordinates(0, 0))
     offered = []
     monkeypatch.setattr(
-        "ophidian.random.choice",
+        "random.choice",
         lambda candidates: offered.append(candidates) or candidates[0],
     )
 

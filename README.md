@@ -330,6 +330,12 @@ Name | Main Contributions
 ------------ | -------------
 Daniel Stephenson | Creator
 
+## How the code is laid out
+The rules (moving, eating, levels, power-ups, scores) are in `src/game/core.py` and use no screen, clock, file or
+randomness of their own; what they need is listed in `src/game/__init__.py`. `src/ophidian.py` is the game in a window
+or a terminal, and `src/strata_view/` the one in 3D and in the browser. `tests/test_game_core.py` plays the rules on
+their own, and fails if they reach for anything outside.
+
 ## Libraries
 This project makes use of [graphik](https://github.com/Stephenson-Software/graphik), installed from a release tag pinned in `requirements.txt`, and of [py_env_lib](https://github.com/Preponderous-Software/py_env_lib) and [trace-client-python](https://github.com/Stephenson-Software/trace-client-python), vendored under `src/lib/`.
 

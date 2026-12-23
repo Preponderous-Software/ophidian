@@ -3,7 +3,8 @@ from unittest.mock import Mock
 
 import pytest
 
-from ophidian import SCORE_BOARD, Ophidian
+from game.core import SCORE_BOARD
+from ophidian import Ophidian
 from progression import save
 from textui.textrenderer import TextRenderer
 

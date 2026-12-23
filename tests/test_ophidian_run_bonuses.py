@@ -170,7 +170,7 @@ def test_the_starting_body_search_backs_out_of_a_dead_end(tmp_path, monkeypatch)
     grid = game.environment.getGrid()
     game.environment.addEntityToLocation(head, grid.getLocationByCoordinates(1, 1))
     head.setDirection(0)
-    monkeypatch.setattr("ophidian.random.shuffle", lambda candidates: None)
+    monkeypatch.setattr("random.shuffle", lambda candidates: None)
 
     path = game.findStartingBodyPath(5)
 
