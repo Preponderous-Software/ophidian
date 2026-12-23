@@ -109,7 +109,7 @@ def test_resolve_selected_cosmetic_color_falls_back_to_random_for_default(
 ):
     game = _makeGame(monkeypatch, tmp_path)
     game.saveManager.data["selectedCosmetic"] = "default"
-    monkeypatch.setattr("ophidian.random.randrange", lambda a, b: 77)
+    monkeypatch.setattr("random.randrange", lambda a, b: 77)
 
     assert game.resolveSelectedCosmeticColor() == (77, 77, 77)
 
@@ -165,7 +165,7 @@ def test_check_for_level_progress_ascends_once_grid_cap_would_be_exceeded(
 
 def test_self_collision_without_restart_ends_the_run(tmp_path, monkeypatch):
     game = _makeGame(monkeypatch, tmp_path)
-    monkeypatch.setattr("ophidian.time.sleep", lambda seconds: None)
+    monkeypatch.setattr("time.sleep", lambda seconds: None)
     game.config.restartUponCollision = False
     game.secondWindAvailableThisRun = False
     grid, centerLocation = _moveHeadToCenter(game)
@@ -182,7 +182,7 @@ def test_second_wind_absorbs_the_first_collision_then_kills_on_the_second(
     tmp_path, monkeypatch
 ):
     game = _makeGame(monkeypatch, tmp_path)
-    monkeypatch.setattr("ophidian.time.sleep", lambda seconds: None)
+    monkeypatch.setattr("time.sleep", lambda seconds: None)
     game.config.restartUponCollision = False
     game.secondWindAvailableThisRun = True
     grid, centerLocation = _moveHeadToCenter(game)

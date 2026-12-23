@@ -9,7 +9,7 @@ def test_render_obituary_screen_draws_text_over_a_black_overlay(
     pygameGame, monkeypatch
 ):
     game = pygameGame
-    monkeypatch.setattr("ophidian.time.sleep", lambda seconds: None)
+    monkeypatch.setattr("time.sleep", lambda seconds: None)
 
     game.recordCurrentRun("collision")
     assert game.lastObituary is not None
@@ -36,7 +36,7 @@ def test_render_obituary_screen_draws_no_line_wider_than_the_window(
     # is given, so the ophidian's name and its cause of death were both
     # clipped off the ends
     game = pygameGame
-    monkeypatch.setattr("ophidian.time.sleep", lambda seconds: None)
+    monkeypatch.setattr("time.sleep", lambda seconds: None)
 
     drawnLines = []
     originalDrawText = game.graphik.drawText

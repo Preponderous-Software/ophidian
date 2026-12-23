@@ -159,7 +159,7 @@ def test_pygame_loop_replays_held_frames_without_blocking(pygameGame, monkeypatc
     game = pygameGame
     monkeypatch.setattr(Ophidian, "quitApplication", lambda self: None)
     monkeypatch.setattr(
-        "ophidian.time.sleep",
+        "time.sleep",
         lambda seconds: (_ for _ in ()).throw(AssertionError("blocking sleep")),
     )
     awaited = []
@@ -353,7 +353,7 @@ def test_hold_frame_sleeps_outside_the_async_loop(pygameGame, monkeypatch):
     # the text UI, tests and the way out of the desktop game still block
     game = pygameGame
     slept = []
-    monkeypatch.setattr("ophidian.time.sleep", lambda seconds: slept.append(seconds))
+    monkeypatch.setattr("time.sleep", lambda seconds: slept.append(seconds))
 
     game.holdFrame(1.5)
 

@@ -374,7 +374,7 @@ def test_collision_still_ends_the_run_once_invincibility_expires(tmp_path, monke
     game.activatePowerUp(PowerUpType.INVINCIBILITY)
     endTime = game.activePowerUps.expiresAt[PowerUpType.INVINCIBILITY]
     monkeypatch.setattr("powerup.active.time.time", lambda: endTime + 1)
-    monkeypatch.setattr("ophidian.time.sleep", lambda seconds: None)
+    monkeypatch.setattr("time.sleep", lambda seconds: None)
 
     game.updatePowerUps()
     game.moveEntity(game.selectedSnakePart, 0)
@@ -476,13 +476,13 @@ def test_spawn_pickup_can_produce_both_food_and_power_ups(tmp_path, monkeypatch)
     game = _makeGame(monkeypatch, tmp_path)
     _clearPickupsFromGrid(game)
 
-    monkeypatch.setattr("ophidian.random.random", lambda: 0.0)
+    monkeypatch.setattr("random.random", lambda: 0.0)
     game.spawnPickup()
     assert [type(pickup) for pickup in _spawnedPickups(game)] == [Food]
 
     _clearPickupsFromGrid(game)
-    monkeypatch.setattr("ophidian.random.random", lambda: 0.99)
-    monkeypatch.setattr("ophidian.rollPowerUpType", lambda: PowerUpType.INVINCIBILITY)
+    monkeypatch.setattr("random.random", lambda: 0.99)
+    monkeypatch.setattr("game.core.rollPowerUpType", lambda dice: PowerUpType.INVINCIBILITY)
     game.spawnPickup()
     assert [pickup.getPowerUpType() for pickup in _spawnedPickups(game)] == [
         PowerUpType.INVINCIBILITY
