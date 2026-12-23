@@ -5,6 +5,7 @@ from progression.obituary import formatObituaryScreen
 from textui.textrenderer import TextRenderer
 
 from ophidian import Ophidian
+from ui.text_interface import TextInterface
 from snake.snakePart import SnakePart
 
 
@@ -29,13 +30,13 @@ def _runOneTextUiIteration(game, monkeypatch):
     the loop, so the end-of-tick bookkeeping still runs before the while
     condition is re-checked."""
     _silenceTextRenderer(monkeypatch)
-    monkeypatch.setattr(Ophidian, "quitApplication", lambda self: None)
+    monkeypatch.setattr(TextInterface, "quitApplication", lambda self: None)
     monkeypatch.setattr(
         Ophidian,
         "moveEntity",
         lambda self, entity, direction: setattr(self, "running", False),
     )
-    game.runTextUI()
+    game.ui.run()
 
 
 def test_end_of_tick_advances_tick_and_clears_latch_without_the_tick_limit(
@@ -89,13 +90,13 @@ def test_direction_can_be_changed_again_after_a_tick_without_the_tick_limit(
     game.selectedSnakePart.setDirection(3)  # facing right
     game.changedDirectionThisTick = False
 
-    game.handleKeyDownEvent("w")
+    game.ui.handleKeyDownEvent("w")
     assert game.selectedSnakePart.getDirection() == 0
     assert game.changedDirectionThisTick is True
 
     game.endOfTick()
 
-    game.handleKeyDownEvent("a")
+    game.ui.handleKeyDownEvent("a")
     assert game.selectedSnakePart.getDirection() == 1
 
 
@@ -122,7 +123,7 @@ def test_text_ui_restart_frame_renders_the_new_board_before_advancing_it(
     # pygame counterpart lives in tests/rendering/test_pygame_run_loop.py.
     game = _makeGame(monkeypatch, tmp_path)
     _silenceTextRenderer(monkeypatch)
-    monkeypatch.setattr(Ophidian, "quitApplication", lambda self: None)
+    monkeypatch.setattr(TextInterface, "quitApplication", lambda self: None)
 
     keys = ["r"]
     monkeypatch.setattr(
@@ -142,7 +143,7 @@ def test_text_ui_restart_frame_renders_the_new_board_before_advancing_it(
 
     monkeypatch.setattr(Ophidian, "moveEntity", recordMoveAndStop)
 
-    game.runTextUI()
+    game.ui.run()
 
     # two full frames: the restart frame renders but does not move, the
     # frame after it moves as usual
@@ -158,7 +159,7 @@ def test_restart_records_the_run_with_a_restart_cause_of_death(tmp_path, monkeyp
     runsBefore = game.saveManager.data["lifetimeStats"]["totalRuns"]
     obituariesBefore = len(game.saveManager.data["obituaries"])
 
-    game.handleKeyDownEvent("r")
+    game.ui.handleKeyDownEvent("r")
 
     assert game.saveManager.data["lifetimeStats"]["totalRuns"] == runsBefore + 1
     assert len(game.saveManager.data["obituaries"]) == obituariesBefore + 1
@@ -171,7 +172,7 @@ def test_restart_banks_the_currency_earned_this_run(tmp_path, monkeypatch):
     # currencyEarnedForRun is length - 1, mirroring "one per food eaten"
     game.snakeParts = [SnakePart((0, 0, 0)) for _ in range(4)]
 
-    game.handleKeyDownEvent("r")
+    game.ui.handleKeyDownEvent("r")
 
     assert game.saveManager.data["currency"] == 3
 
@@ -195,7 +196,7 @@ def test_restart_still_reinitializes_and_signals_restart(tmp_path, monkeypatch):
         game, "checkForLevelProgressAndReinitialize", lambda: calls.append("reinit")
     )
 
-    result = game.handleKeyDownEvent("r")
+    result = game.ui.handleKeyDownEvent("r")
 
     assert calls == ["reinit"]
     assert result == "restart"
@@ -232,12 +233,12 @@ def _primeForObsidianUnlock(game):
 def test_ending_a_run_that_earns_a_skin_announces_it(tmp_path, monkeypatch):
     game = _makeGame(monkeypatch, tmp_path)
     _primeForObsidianUnlock(game)
-    game.uiBanner.queue.clear()
+    game.ui.uiBanner.queue.clear()
 
     game.recordCurrentRun("collision")
 
     assert "obsidian" in game.saveManager.data["unlockedCosmetics"]
-    assert "New skin unlocked: Obsidian!" in game.uiBanner.queue
+    assert "New skin unlocked: Obsidian!" in game.ui.uiBanner.queue
 
 
 def test_ending_a_run_that_earns_a_skin_saves_the_unlock(tmp_path, monkeypatch):
@@ -257,11 +258,11 @@ def test_a_skin_already_unlocked_is_not_announced_again(tmp_path, monkeypatch):
     game = _makeGame(monkeypatch, tmp_path)
     _primeForObsidianUnlock(game)
     game.recordCurrentRun("collision")
-    assert "New skin unlocked: Obsidian!" in game.uiBanner.queue
-    game.uiBanner.queue.clear()
+    assert "New skin unlocked: Obsidian!" in game.ui.uiBanner.queue
+    game.ui.uiBanner.queue.clear()
 
     game.recordCurrentRun("collision")
 
     assert not any(
-        message.startswith("New skin unlocked") for message in game.uiBanner.queue
+        message.startswith("New skin unlocked") for message in game.ui.uiBanner.queue
     )

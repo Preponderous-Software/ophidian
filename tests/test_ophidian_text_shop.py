@@ -43,7 +43,7 @@ def test_the_listing_shows_the_balance_and_every_upgrade_in_order(
     game = _makeGame(monkeypatch, tmp_path, currency=12)
     _typeChoice(monkeypatch, "0")
 
-    game.openTextShop()
+    game.ui.openTextShop()
 
     out = capsys.readouterr().out
     assert "Currency: 12" in out
@@ -60,7 +60,7 @@ def test_the_listing_tags_only_the_upgrades_already_owned(
     game = _makeGame(monkeypatch, tmp_path, purchasedUpgrades=["slow_starter"])
     _typeChoice(monkeypatch, "0")
 
-    game.openTextShop()
+    game.ui.openTextShop()
 
     out = capsys.readouterr().out
     assert "2. Slow Starter - cost 15 (owned)" in out
@@ -74,7 +74,7 @@ def test_a_numbered_choice_buys_that_upgrade_and_saves_it(
     game = _makeGame(monkeypatch, tmp_path, currency=30)
     _typeChoice(monkeypatch, "3")
 
-    game.openTextShop()
+    game.ui.openTextShop()
 
     assert "Purchased Second Wind for 25 currency." in capsys.readouterr().out
     saved = _savedData(tmp_path)
@@ -86,7 +86,7 @@ def test_a_choice_with_surrounding_whitespace_still_buys(tmp_path, monkeypatch):
     game = _makeGame(monkeypatch, tmp_path, currency=10)
     _typeChoice(monkeypatch, "  1 \n")
 
-    game.openTextShop()
+    game.ui.openTextShop()
 
     assert game.saveManager.data["purchasedUpgrades"] == ["head_start"]
 
@@ -97,7 +97,7 @@ def test_a_refused_purchase_reports_why_and_writes_nothing(
     game = _makeGame(monkeypatch, tmp_path, currency=3)
     _typeChoice(monkeypatch, "1")
 
-    game.openTextShop()
+    game.ui.openTextShop()
 
     assert (
         "Not enough currency for Head Start (costs 10, you have 3)."
@@ -113,7 +113,7 @@ def test_rebuying_an_owned_upgrade_is_refused(tmp_path, monkeypatch, capsys):
     )
     _typeChoice(monkeypatch, "1")
 
-    game.openTextShop()
+    game.ui.openTextShop()
 
     assert "Head Start is already owned." in capsys.readouterr().out
     assert game.saveManager.data["currency"] == 50
@@ -127,7 +127,7 @@ def test_zero_or_a_blank_line_leaves_without_buying(
     game = _makeGame(monkeypatch, tmp_path, currency=100)
     _typeChoice(monkeypatch, choice)
 
-    game.openTextShop()
+    game.ui.openTextShop()
 
     out = capsys.readouterr().out
     assert "Invalid selection." not in out
@@ -143,7 +143,7 @@ def test_a_choice_the_menu_does_not_list_is_invalid(
     game = _makeGame(monkeypatch, tmp_path, currency=100)
     _typeChoice(monkeypatch, choice)
 
-    game.openTextShop()
+    game.ui.openTextShop()
 
     assert "Invalid selection." in capsys.readouterr().out
     assert game.saveManager.data["currency"] == 100
@@ -155,7 +155,7 @@ def test_a_negative_choice_is_invalid(tmp_path, monkeypatch, capsys, choice):
     game = _makeGame(monkeypatch, tmp_path, currency=100)
     _typeChoice(monkeypatch, choice)
 
-    game.openTextShop()
+    game.ui.openTextShop()
 
     assert "Invalid selection." in capsys.readouterr().out
     assert game.saveManager.data["currency"] == 100
@@ -186,7 +186,7 @@ def test_raw_mode_is_off_while_the_menu_reads_a_line(tmp_path, monkeypatch):
 
     monkeypatch.setattr(builtins, "input", readChoice)
 
-    game.openTextShop()
+    game.ui.openTextShop()
 
     assert calls == ["disable", "input", "enable"]
 
@@ -201,6 +201,6 @@ def test_raw_mode_is_restored_even_if_reading_the_choice_fails(tmp_path, monkeyp
     monkeypatch.setattr(builtins, "input", closedStdin)
 
     with pytest.raises(EOFError):
-        game.openTextShop()
+        game.ui.openTextShop()
 
     assert calls == ["disable", "enable"]

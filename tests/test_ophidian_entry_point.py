@@ -15,6 +15,8 @@ import pytest
 from textui.textrenderer import TextRenderer
 
 from ophidian import Ophidian
+from ui.pygame_interface import PygameInterface
+from ui.text_interface import TextInterface
 from recording.usd_recording import REQUIREMENTS_HINT, UsdRecording
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -25,8 +27,10 @@ def _makeGame(monkeypatch, tmp_path, useTextUI=True):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(TextRenderer, "enableRawMode", lambda self: None)
     monkeypatch.setattr(TextRenderer, "disableRawMode", lambda self: None)
-    game = Ophidian(useTextUI=True)
-    game.config.useTextUI = useTextUI
+    if not useTextUI:
+        monkeypatch.setenv("SDL_VIDEODRIVER", "dummy")
+        monkeypatch.setenv("SDL_AUDIODRIVER", "dummy")
+    game = Ophidian(useTextUI=useTextUI)
     return game
 
 
@@ -39,8 +43,8 @@ def _recordLoops(monkeypatch):
     async def runPygameUI(self):
         loops.append("pygame")
 
-    monkeypatch.setattr(Ophidian, "runTextUI", runTextUI)
-    monkeypatch.setattr(Ophidian, "runPygameUI", runPygameUI)
+    monkeypatch.setattr(TextInterface, "run", runTextUI)
+    monkeypatch.setattr(PygameInterface, "runAsync", runPygameUI)
     return loops
 
 

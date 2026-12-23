@@ -218,13 +218,13 @@ def test_speed_boost_reverts_to_base_tick_speed_once_its_duration_elapses(
 def test_expiring_a_power_up_notifies_the_player(tmp_path, monkeypatch):
     game = _makeGame(monkeypatch, tmp_path)
     game.activatePowerUp(PowerUpType.SPEED)
-    game.uiBanner.queue.clear()
+    game.ui.uiBanner.queue.clear()
 
     endTime = game.activePowerUps.expiresAt[PowerUpType.SPEED]
     monkeypatch.setattr("powerup.active.time.time", lambda: endTime + 1)
     game.updatePowerUps()
 
-    assert game.uiBanner.queue == [
+    assert game.ui.uiBanner.queue == [
         getPowerUpDefinition(PowerUpType.SPEED)["expiryMessage"]
     ]
 
@@ -482,7 +482,9 @@ def test_spawn_pickup_can_produce_both_food_and_power_ups(tmp_path, monkeypatch)
 
     _clearPickupsFromGrid(game)
     monkeypatch.setattr("random.random", lambda: 0.99)
-    monkeypatch.setattr("game.core.rollPowerUpType", lambda dice: PowerUpType.INVINCIBILITY)
+    monkeypatch.setattr(
+        "game.core.rollPowerUpType", lambda dice: PowerUpType.INVINCIBILITY
+    )
     game.spawnPickup()
     assert [pickup.getPowerUpType() for pickup in _spawnedPickups(game)] == [
         PowerUpType.INVINCIBILITY

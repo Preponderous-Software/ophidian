@@ -54,7 +54,7 @@ def pointHeadIntoTheBoard(game):
 
 def headCell(game):
     location = game.getLocation(game.selectedSnakePart)
-    return game.cellCenter(location.getX(), location.getY())
+    return game.ui.cellCenter(location.getX(), location.getY())
 
 
 # -- motion
@@ -64,22 +64,24 @@ def test_the_head_slides_from_its_old_cell_to_its_new_one_over_a_tick():
     game, clock = makeGame()
     pointHeadIntoTheBoard(game)
     before = headCell(game)
-    game.playTick()
+    game.ui.playTick()
     after = headCell(game)
     assert before != after
-    assert game.piecePositions(clock.now)[headId(game)] == pytest.approx(before)
+    assert game.ui.piecePositions(clock.now)[headId(game)] == pytest.approx(before)
     halfway = ((before[0] + after[0]) / 2, (before[1] + after[1]) / 2)
     clock.now += TICK / 2
-    assert game.piecePositions()[headId(game)] == pytest.approx(halfway)
+    assert game.ui.piecePositions()[headId(game)] == pytest.approx(halfway)
     clock.now += TICK
-    assert game.piecePositions()[headId(game)] == pytest.approx(after)
+    assert game.ui.piecePositions()[headId(game)] == pytest.approx(after)
 
 
 def test_reduced_motion_moves_a_whole_cell_at_once():
     game, clock = makeGame(reducedMotion=True)
     pointHeadIntoTheBoard(game)
-    game.playTick()
-    assert game.piecePositions(clock.now)[headId(game)] == pytest.approx(headCell(game))
+    game.ui.playTick()
+    assert game.ui.piecePositions(clock.now)[headId(game)] == pytest.approx(
+        headCell(game)
+    )
 
 
 def test_with_the_speed_limit_off_nothing_slides():
@@ -87,35 +89,37 @@ def test_with_the_speed_limit_off_nothing_slides():
     game, clock = makeGame()
     game.config.limitTickSpeed = False
     pointHeadIntoTheBoard(game)
-    game.playTick()
-    assert game.piecePositions(clock.now)[headId(game)] == pytest.approx(headCell(game))
+    game.ui.playTick()
+    assert game.ui.piecePositions(clock.now)[headId(game)] == pytest.approx(
+        headCell(game)
+    )
 
 
 def test_a_new_pickup_appears_on_its_cell():
     game, clock = makeGame()
-    game.playTick()
+    game.ui.playTick()
     for entity, column, row in scene.entityCells(game):
         if not isinstance(entity, SnakePart):
             game.removeEntity(entity)
     game.spawnPickup()
-    game.syncPieces(tickSeconds=TICK)
+    game.ui.syncPieces(tickSeconds=TICK)
     (entity, column, row) = [
         found
         for found in scene.entityCells(game)
         if not isinstance(found[0], SnakePart)
     ][0]
-    position = game.piecePositions(clock.now)[("entity", entity.getID())]
-    assert position == game.cellCenter(column, row)
+    position = game.ui.piecePositions(clock.now)[("entity", entity.getID())]
+    assert position == game.ui.cellCenter(column, row)
 
 
 def test_a_grown_segment_appears_on_its_cell_instead_of_sliding_in():
     game, clock = makeGame()
     head = game.selectedSnakePart
     game.spawnSnakePart(head.getTail(), (255, 0, 0))
-    game.syncPieces(tickSeconds=TICK)
+    game.ui.syncPieces(tickSeconds=TICK)
     newest = len(game.snakeParts) - 1
     location = game.getLocation(game.snakeParts[newest])
-    assert game.piecePositions(clock.now)[("snake", newest)] == game.cellCenter(
+    assert game.ui.piecePositions(clock.now)[("snake", newest)] == game.ui.cellCenter(
         location.getX(), location.getY()
     )
 
@@ -123,19 +127,21 @@ def test_a_grown_segment_appears_on_its_cell_instead_of_sliding_in():
 def test_a_restart_or_a_new_level_puts_every_piece_straight_on_its_cell():
     game, clock = makeGame()
     pointHeadIntoTheBoard(game)
-    game.playTick()  # mid-slide from here
+    game.ui.playTick()  # mid-slide from here
     game.restartRun()  # the R key; a new level goes through initialize() too
-    positions = game.piecePositions(clock.now)
+    positions = game.ui.piecePositions(clock.now)
     for piece in scene.boardPieces(game):
-        assert positions[piece.id] == game.cellCenter(piece.column, piece.row)
+        assert positions[piece.id] == game.ui.cellCenter(piece.column, piece.row)
 
 
 def test_a_frame_draws_pieces_where_the_animator_has_them():
     game, clock = makeGame()
     pointHeadIntoTheBoard(game)
     before = headCell(game)
-    game.playTick()
-    built = scene.buildScene(game, 900, 700, positions=game.piecePositions(clock.now))
+    game.ui.playTick()
+    built = scene.buildScene(
+        game, 900, 700, positions=game.ui.piecePositions(clock.now)
+    )
     heads = [s for s in built.shapes if s.scale[1] == scene.HEAD_HEIGHT]
     assert (heads[0].position[0], heads[0].position[2]) == pytest.approx(before)
 
@@ -201,7 +207,7 @@ def test_a_death_shows_the_red_board_then_the_2d_windows_obituary_screen():
         labels, _ = scene.hudOverlay(game, 900, 700)
         frames.append((game.collision, [label.text for label in labels]))
 
-    game.renderFrame = recordFrame
+    game.ui.renderFrame = recordFrame
     head = blockTheWayAhead(game)
     game.moveEntity(head, head.getDirection())
 
@@ -221,15 +227,15 @@ def test_a_death_shows_the_red_board_then_the_2d_windows_obituary_screen():
     assert game.getScoreLabel() not in screenTexts  # it replaces the HUD
     # and then the new run is on, with nothing left over the board
     assert not game.collision
-    assert game.strataObituaryScreen is None and game.strataOverlayLines is None
+    assert game.ui.strataObituaryScreen is None and game.ui.strataOverlayLines is None
 
 
 def test_without_restart_upon_collision_the_screen_says_the_run_is_over():
     game, _ = makeGame()
     game.config.restartUponCollision = False
     screens = []
-    game.renderFrame = lambda present=True, now=None: screens.append(
-        game.strataObituaryScreen
+    game.ui.renderFrame = lambda present=True, now=None: screens.append(
+        game.ui.strataObituaryScreen
     )
     head = blockTheWayAhead(game)
     game.moveEntity(head, head.getDirection())
@@ -242,12 +248,12 @@ def test_quitting_shows_the_obituary_screen_as_the_2d_window_does(monkeypatch):
 
     game, _ = makeGame()
     screens = []
-    game.renderFrame = lambda present=True, now=None: screens.append(
-        game.strataObituaryScreen
+    game.ui.renderFrame = lambda present=True, now=None: screens.append(
+        game.ui.strataObituaryScreen
     )
     monkeypatch.setattr(builtins, "quit", lambda: None)
     game.running = False
-    game.quitApplication()
+    game.ui.quitApplication()
     lines, footer = screens[-1]
     assert lines == formatObituaryScreen(
         game.lastObituary, game.saveManager.data["lifetimeStats"]
@@ -287,8 +293,8 @@ def test_closing_the_window_on_a_death_records_only_the_run_that_died(monkeypatc
             return events
 
     game, _ = makeGame()
-    game.renderer = Window()
-    monkeypatch.setattr(game, "renderFrame", lambda present=True, now=None: None)
+    game.ui.renderer = Window()
+    monkeypatch.setattr(game.ui, "renderFrame", lambda present=True, now=None: None)
     monkeypatch.setattr(gameModule.time, "sleep", lambda seconds: None)
     monkeypatch.setattr(gameModule, "OBITUARY_SCREEN_SECONDS", 0.0)
     monkeypatch.setattr(builtins, "quit", lambda: None)
@@ -302,7 +308,7 @@ def test_closing_the_window_on_a_death_records_only_the_run_that_died(monkeypatc
     head = blockTheWayAhead(game)
     game.moveEntity(head, head.getDirection())  # the close arrives mid-hold
     assert not game.running
-    game.quitApplication()
+    game.ui.quitApplication()
     assert recorded == ["collision"]  # not a "quit" for the unplayed new run
 
 
@@ -333,7 +339,7 @@ def test_the_hud_has_the_2d_windows_level_progress_bar():
 
 def test_the_story_banner_is_wrapped_to_the_window_rather_than_cut():
     game, _ = makeGame()
-    game.strataBanner = (
+    game.ui.strataBanner = (
         "Apep enters The Sunken Grove. Mossy roots coil around still, black water."
     )
     labels, _ = scene.hudOverlay(game, 500, 700)
@@ -341,7 +347,7 @@ def test_the_story_banner_is_wrapped_to_the_window_rather_than_cut():
         l.text for l in labels if l.pixelSize == scene.BANNER_SIZE and l.y > 350
     ]
     assert len(lines) > 1
-    assert " ".join(lines) == game.strataBanner
+    assert " ".join(lines) == game.ui.strataBanner
     assert all(len(line) * scene.BANNER_SIZE <= 500 for line in lines)
     # above the controls line, which sits above the progress bar
     hint = [l for l in labels if l.text.startswith("Arrows")][0]

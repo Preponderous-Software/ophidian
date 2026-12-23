@@ -96,16 +96,16 @@ def saveDeathScreens(game, renderer, out):
     """The two frames a death shows, as the game draws them: the red board
     with the obituary over it, then the obituary screen. The run is recorded
     into the temporary save, as a real death would be."""
-    game.syncPieces(snap=True)  # every piece on its cell
+    game.ui.syncPieces(snap=True)  # every piece on its cell
     game.collision = True
     game.recordCurrentRun("collision", presentedByRenderer=True)
-    game.renderCollisionFrame()
+    game.ui.renderCollisionFrame()
     path = os.path.join(out, "ophidian-death-1-collision.png")
     renderer.savePng(path)
     print(path)
-    game.strataOverlayLines = None
-    game.strataObituaryScreen = game.obituaryScreen()
-    game.renderFrame(present=False)
+    game.ui.strataOverlayLines = None
+    game.ui.strataObituaryScreen = game.ui.obituaryScreen()
+    game.ui.renderFrame(present=False)
     path = os.path.join(out, "ophidian-death-2-obituary.png")
     renderer.savePng(path)
     print(path)
@@ -156,12 +156,12 @@ def main(argv=None):
         for stop in wanted:
             while tick < stop and game.running:
                 steerTowardsPickup(game)
-                game.playTick()
-                clock[0] += game.tickSeconds()
+                game.ui.playTick()
+                clock[0] += game.ui.tickSeconds()
                 tick += 1
             # the frame `--slide` of the way through the last tick's slide
-            motion = game.strataMotion
-            game.renderFrame(
+            motion = game.ui.strataMotion
+            game.ui.renderFrame(
                 present=False, now=motion.startedAt + motion.tickSeconds * args.slide
             )
             path = os.path.join(out, "ophidian-tick-%03d.png" % stop)
@@ -172,7 +172,7 @@ def main(argv=None):
             )
         if args.obituary:
             saveDeathScreens(game, renderer, out)
-        times = game.strataFrameMs
+        times = game.ui.strataFrameMs
         if times:
             print(
                 "render ms per frame: first %.1f, median of the rest %.1f"

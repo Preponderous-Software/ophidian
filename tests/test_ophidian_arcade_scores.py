@@ -19,13 +19,13 @@ def game(monkeypatch, tmp_path):
     assert game.arcadeScores is None, "the desktop game has no leaderboard"
     game.arcadeScores = Mock()
     game.arcadeScores.personalBest.return_value = 50
-    game.notify = Mock()
+    game.ui.notify = Mock()
     return game
 
 
 def bestsAnnounced(game):
     # a new level has news of its own (its name, its goal)
-    messages = [call.args[0] for call in game.notify.call_args_list]
+    messages = [call.args[0] for call in game.ui.notify.call_args_list]
     return [message for message in messages if "best" in message]
 
 

@@ -4,6 +4,8 @@ import pygame
 import pytest
 
 from ophidian import Ophidian
+from ui.interface import Interface
+from ui.pygame_interface import PygameInterface
 
 
 def test_pygame_loop_runs_end_of_tick_without_the_tick_limit(pygameGame, monkeypatch):
@@ -16,7 +18,7 @@ def test_pygame_loop_runs_end_of_tick_without_the_tick_limit(pygameGame, monkeyp
     game.tick = 0
     game.changedDirectionThisTick = True
 
-    monkeypatch.setattr(Ophidian, "quitApplication", lambda self: None)
+    monkeypatch.setattr(PygameInterface, "quitApplication", lambda self: None)
     # one pass only: stopping the loop from the movement step still leaves
     # the end-of-tick bookkeeping to run before the while condition is
     # re-checked
@@ -26,7 +28,7 @@ def test_pygame_loop_runs_end_of_tick_without_the_tick_limit(pygameGame, monkeyp
         lambda self, entity, direction: setattr(self, "running", False),
     )
 
-    asyncio.run(game.runPygameUI())
+    asyncio.run(game.ui.runAsync())
 
     assert game.tick == 1
     assert game.changedDirectionThisTick is False
@@ -41,7 +43,7 @@ def test_pygame_restart_frame_renders_the_new_board_before_advancing_it(
     # two different things (issue #117). The text counterpart lives in
     # tests/test_ophidian_run_lifecycle.py.
     game = pygameGame
-    monkeypatch.setattr(Ophidian, "quitApplication", lambda self: None)
+    monkeypatch.setattr(PygameInterface, "quitApplication", lambda self: None)
 
     eventFrames = [[pygame.event.Event(pygame.KEYDOWN, key=pygame.K_r)], []]
     monkeypatch.setattr(
@@ -55,7 +57,7 @@ def test_pygame_restart_frame_renders_the_new_board_before_advancing_it(
 
     monkeypatch.setattr(Ophidian, "moveEntity", recordMoveAndStop)
 
-    asyncio.run(game.runPygameUI())
+    asyncio.run(game.ui.runAsync())
 
     # two full frames drawn: the restart frame does not move, the frame
     # after it moves as usual
@@ -70,7 +72,7 @@ def test_pygame_space_pauses_and_the_loop_declines_to_move_a_held_snake(
     # loops have to honour it identically. The text counterpart lives in
     # tests/test_ophidian_pause.py.
     game = pygameGame
-    monkeypatch.setattr(Ophidian, "quitApplication", lambda self: None)
+    monkeypatch.setattr(PygameInterface, "quitApplication", lambda self: None)
 
     # pause on the first frame, quit on the second; without the pause the
     # first frame would have moved the snake
@@ -86,7 +88,7 @@ def test_pygame_space_pauses_and_the_loop_declines_to_move_a_held_snake(
         Ophidian, "moveEntity", lambda self, entity, direction: moves.append(direction)
     )
 
-    asyncio.run(game.runPygameUI())
+    asyncio.run(game.ui.runAsync())
 
     assert game.paused is True
     assert moves == []
@@ -97,7 +99,7 @@ def test_pygame_restart_does_not_drop_events_queued_behind_it(pygameGame, monkey
     # the restart flag is tracked across the whole drain rather than
     # breaking out of it, so a key pressed in the same frame still lands
     game = pygameGame
-    monkeypatch.setattr(Ophidian, "quitApplication", lambda self: None)
+    monkeypatch.setattr(PygameInterface, "quitApplication", lambda self: None)
 
     eventFrames = [
         [
@@ -115,7 +117,7 @@ def test_pygame_restart_does_not_drop_events_queued_behind_it(pygameGame, monkey
         lambda self, entity, direction: setattr(self, "running", False),
     )
 
-    asyncio.run(game.runPygameUI())
+    asyncio.run(game.ui.runAsync())
 
     assert game.selectedSnakePart.getDirection() == 3  # right
 
@@ -127,13 +129,13 @@ def test_pygame_loop_opens_a_requested_shop_before_the_next_move(
     # actually open it, and the frame the key was pressed in must still not
     # advance the snake (issue #117)
     game = pygameGame
-    monkeypatch.setattr(Ophidian, "quitApplication", lambda self: None)
+    monkeypatch.setattr(PygameInterface, "quitApplication", lambda self: None)
     order = []
 
     async def recordShop(self):
         order.append("shop")
 
-    monkeypatch.setattr(Ophidian, "runPygameShop", recordShop)
+    monkeypatch.setattr(PygameInterface, "runPygameShop", recordShop)
     eventFrames = [[pygame.event.Event(pygame.KEYDOWN, key=pygame.K_p)], []]
     monkeypatch.setattr(
         pygame.event, "get", lambda: eventFrames.pop(0) if eventFrames else []
@@ -145,10 +147,10 @@ def test_pygame_loop_opens_a_requested_shop_before_the_next_move(
 
     monkeypatch.setattr(Ophidian, "moveEntity", recordMoveAndStop)
 
-    asyncio.run(game.runPygameUI())
+    asyncio.run(game.ui.runAsync())
 
     assert order == ["shop", "move"]
-    assert game.shopRequested is False
+    assert game.ui.shopRequested is False
     assert game.tick == 2
 
 
@@ -157,7 +159,7 @@ def test_pygame_loop_replays_held_frames_without_blocking(pygameGame, monkeypatc
     # obituary through holdFrame(), which must not time.sleep there (that
     # freezes a browser tab); the loop replays them, in order, awaiting each
     game = pygameGame
-    monkeypatch.setattr(Ophidian, "quitApplication", lambda self: None)
+    monkeypatch.setattr(PygameInterface, "quitApplication", lambda self: None)
     monkeypatch.setattr(
         "time.sleep",
         lambda seconds: (_ for _ in ()).throw(AssertionError("blocking sleep")),
@@ -169,13 +171,13 @@ def test_pygame_loop_replays_held_frames_without_blocking(pygameGame, monkeypatc
         awaited.append(seconds)
         await realSleep(0)
 
-    monkeypatch.setattr("ophidian.asyncio.sleep", recordSleep)
+    monkeypatch.setattr("ui.pygame_interface.asyncio.sleep", recordSleep)
 
     def holdTwoFramesAndStop(self, entity, direction):
-        self.gameDisplay.fill(self.config.red)
-        self.holdFrame(3.0)
-        self.gameDisplay.fill(self.config.blue)
-        self.holdFrame(1.5)
+        self.ui.gameDisplay.fill(self.config.red)
+        self.ui.holdFrame(3.0)
+        self.ui.gameDisplay.fill(self.config.blue)
+        self.ui.holdFrame(1.5)
         self.running = False
 
     monkeypatch.setattr(Ophidian, "moveEntity", holdTwoFramesAndStop)
@@ -183,18 +185,18 @@ def test_pygame_loop_replays_held_frames_without_blocking(pygameGame, monkeypatc
     realUpdate = pygame.display.update
 
     def recordUpdate(*args):
-        presented.append(tuple(game.gameDisplay.get_at((1, 1)))[:3])
+        presented.append(tuple(game.ui.gameDisplay.get_at((1, 1)))[:3])
         return realUpdate(*args)
 
     monkeypatch.setattr(pygame.display, "update", recordUpdate)
 
-    asyncio.run(game.runPygameUI())
+    asyncio.run(game.ui.runAsync())
 
     # both held frames presented, in order, before the next frame is drawn
     assert presented[:2] == [game.config.red, game.config.blue]
     assert awaited[:2] == [3.0, 1.5]
-    assert game.heldFrames == []
-    assert game.deferFrameHolds is False
+    assert game.ui.heldFrames == []
+    assert game.ui.deferFrameHolds is False
 
 
 def test_pygame_loop_quits_when_the_window_is_closed(pygameGame, monkeypatch):
@@ -207,7 +209,7 @@ def test_pygame_loop_quits_when_the_window_is_closed(pygameGame, monkeypatch):
         quits.append("quit")
         raise SystemExit
 
-    monkeypatch.setattr(Ophidian, "quitApplication", recordQuitAndExit)
+    monkeypatch.setattr(PygameInterface, "quitApplication", recordQuitAndExit)
     moves = []
 
     # stops the loop if the close is ever ignored, so that fails rather
@@ -223,7 +225,7 @@ def test_pygame_loop_quits_when_the_window_is_closed(pygameGame, monkeypatch):
     )
 
     with pytest.raises(SystemExit):
-        asyncio.run(game.runPygameUI())
+        asyncio.run(game.ui.runAsync())
 
     assert quits == ["quit"]
     assert moves == []
@@ -233,22 +235,22 @@ def test_quitting_the_graphical_ui_shuts_pygame_down(pygameGame, monkeypatch):
     # graphical mode never builds a TextRenderer (the terminal is not put in
     # raw mode), so taking the text-UI branch here would raise instead
     game = pygameGame
-    assert not hasattr(game, "textRenderer")
-    monkeypatch.setattr(Ophidian, "renderObituaryScreen", lambda self: None)
-    monkeypatch.setattr(Ophidian, "displayStatsInConsole", lambda self: None)
+    assert not hasattr(game.ui, "textRenderer")
+    monkeypatch.setattr(PygameInterface, "renderObituaryScreen", lambda self: None)
+    monkeypatch.setattr(Interface, "displayStatsInConsole", lambda self: None)
     import builtins
 
     monkeypatch.setattr(builtins, "quit", lambda: None, raising=False)
     assert pygame.get_init() is True
 
-    game.quitApplication()
+    game.ui.quitApplication()
 
     assert pygame.get_init() is False
 
 
 def test_pygame_loop_resizes_the_cells_to_fit_a_resized_window(pygameGame, monkeypatch):
     game = pygameGame
-    monkeypatch.setattr(Ophidian, "quitApplication", lambda self: None)
+    monkeypatch.setattr(PygameInterface, "quitApplication", lambda self: None)
     monkeypatch.setattr(
         Ophidian,
         "moveEntity",
@@ -259,21 +261,21 @@ def test_pygame_loop_resizes_the_cells_to_fit_a_resized_window(pygameGame, monke
         pygame.event, "get", lambda: eventFrames.pop(0) if eventFrames else []
     )
     # stands in for the window the player has just dragged to a new size
-    game.gameDisplay = pygame.Surface((400, 200))
+    game.ui.gameDisplay = pygame.Surface((400, 200))
     grid = game.environment.getGrid()
-    assert game.locationWidth != 400 / grid.getRows()
+    assert game.ui.locationWidth != 400 / grid.getRows()
 
-    asyncio.run(game.runPygameUI())
+    asyncio.run(game.ui.runAsync())
 
-    assert game.locationWidth == 400 / grid.getRows()
-    assert game.locationHeight == 200 / grid.getColumns()
+    assert game.ui.locationWidth == 400 / grid.getRows()
+    assert game.ui.locationHeight == 200 / grid.getColumns()
 
 
 def _drawOneFrameAtLength(game, monkeypatch, length):
     """Runs a single frame of the pygame loop with the ophidian forced to
     the given length, and returns the colors the progress bar was drawn
     with at its left end and its right end."""
-    monkeypatch.setattr(Ophidian, "quitApplication", lambda self: None)
+    monkeypatch.setattr(PygameInterface, "quitApplication", lambda self: None)
     monkeypatch.setattr(
         Ophidian,
         "moveEntity",
@@ -283,13 +285,13 @@ def _drawOneFrameAtLength(game, monkeypatch, length):
     # only the count is read when the bar is drawn
     game.snakeParts = [game.selectedSnakePart] * length
 
-    asyncio.run(game.runPygameUI())
+    asyncio.run(game.ui.runAsync())
 
-    width, height = game.gameDisplay.get_size()
+    width, height = game.ui.gameDisplay.get_size()
     barY = height - 10
     return (
-        tuple(game.gameDisplay.get_at((5, barY)))[:3],
-        tuple(game.gameDisplay.get_at((width - 5, barY)))[:3],
+        tuple(game.ui.gameDisplay.get_at((5, barY)))[:3],
+        tuple(game.ui.gameDisplay.get_at((width - 5, barY)))[:3],
     )
 
 
@@ -355,10 +357,10 @@ def test_hold_frame_sleeps_outside_the_async_loop(pygameGame, monkeypatch):
     slept = []
     monkeypatch.setattr("time.sleep", lambda seconds: slept.append(seconds))
 
-    game.holdFrame(1.5)
+    game.ui.holdFrame(1.5)
 
     assert slept == [1.5]
-    assert game.heldFrames == []
+    assert game.ui.heldFrames == []
 
 
 def test_pygame_progress_bar_marks_where_the_level_ends(pygameGame, monkeypatch):
@@ -367,7 +369,12 @@ def test_pygame_progress_bar_marks_where_the_level_ends(pygameGame, monkeypatch)
 
     _drawOneFrameAtLength(game, monkeypatch, 1)
 
-    width, height = game.gameDisplay.get_size()
+    width, height = game.ui.gameDisplay.get_size()
     goalX = int(width * game.config.levelProgressPercentageRequired)
-    assert tuple(game.gameDisplay.get_at((goalX, height - 10)))[:3] == game.config.white
-    assert tuple(game.gameDisplay.get_at((goalX + 10, height - 10)))[:3] == game.config.black
+    assert (
+        tuple(game.ui.gameDisplay.get_at((goalX, height - 10)))[:3] == game.config.white
+    )
+    assert (
+        tuple(game.ui.gameDisplay.get_at((goalX + 10, height - 10)))[:3]
+        == game.config.black
+    )

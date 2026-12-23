@@ -40,7 +40,7 @@ def test_text_ui_arrow_sequences_turn_the_snake(tmp_path, monkeypatch):
     ):
         game.selectedSnakePart.setDirection(startingDirection)
         game.changedDirectionThisTick = False
-        game.handleKeyDownEvent(sequence)
+        game.ui.handleKeyDownEvent(sequence)
         assert game.selectedSnakePart.getDirection() == expectedDirection
 
 
@@ -49,7 +49,7 @@ def test_text_ui_direction_key_cannot_reverse_the_snake(tmp_path, monkeypatch):
     game.selectedSnakePart.setDirection(3)  # facing right
     game.changedDirectionThisTick = False
 
-    game.handleKeyDownEvent("a")  # opposite of right
+    game.ui.handleKeyDownEvent("a")  # opposite of right
 
     assert game.selectedSnakePart.getDirection() == 3
     assert game.changedDirectionThisTick == False
@@ -62,8 +62,8 @@ def test_text_ui_only_the_first_turn_of_a_tick_is_taken(tmp_path, monkeypatch):
     game.selectedSnakePart.setDirection(3)  # facing right
     game.changedDirectionThisTick = False
 
-    game.handleKeyDownEvent("w")
-    game.handleKeyDownEvent("a")
+    game.ui.handleKeyDownEvent("w")
+    game.ui.handleKeyDownEvent("a")
 
     assert game.selectedSnakePart.getDirection() == 0
 
@@ -74,8 +74,8 @@ def test_text_ui_unbound_key_is_ignored(tmp_path, monkeypatch):
     game.changedDirectionThisTick = False
     game.running = True
 
-    assert game.handleKeyDownEvent("z") is None
-    assert game.handleKeyDownEvent("\x1b") is None  # a bare escape, not an arrow
+    assert game.ui.handleKeyDownEvent("z") is None
+    assert game.ui.handleKeyDownEvent("\x1b") is None  # a bare escape, not an arrow
 
     assert game.selectedSnakePart.getDirection() == 3
     assert game.changedDirectionThisTick == False
@@ -86,7 +86,7 @@ def test_text_ui_q_key_stops_the_game(tmp_path, monkeypatch):
     game = _makeGame(monkeypatch, tmp_path)
     game.running = True
 
-    game.handleKeyDownEvent("q")
+    game.ui.handleKeyDownEvent("q")
 
     assert game.running == False
 
@@ -96,7 +96,7 @@ def test_text_ui_c_key_cycles_selected_cosmetic(tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr(game, "cycleSelectedCosmetic", lambda: calls.append("cycle"))
 
-    assert game.handleKeyDownEvent("c") is None
+    assert game.ui.handleKeyDownEvent("c") is None
 
     assert calls == ["cycle"]
 
@@ -104,9 +104,9 @@ def test_text_ui_c_key_cycles_selected_cosmetic(tmp_path, monkeypatch):
 def test_text_ui_p_key_opens_the_text_shop_and_signals_restart(tmp_path, monkeypatch):
     game = _makeGame(monkeypatch, tmp_path)
     calls = []
-    monkeypatch.setattr(game, "openTextShop", lambda: calls.append("shop"))
+    monkeypatch.setattr(game.ui, "openTextShop", lambda: calls.append("shop"))
 
-    result = game.handleKeyDownEvent("p")
+    result = game.ui.handleKeyDownEvent("p")
 
     assert calls == ["shop"]
     assert result == RESTART_SENTINEL
@@ -119,7 +119,7 @@ def test_text_ui_r_key_restarts_the_run_and_signals_restart(tmp_path, monkeypatc
         game, "checkForLevelProgressAndReinitialize", lambda: calls.append("reinit")
     )
 
-    result = game.handleKeyDownEvent("r")
+    result = game.ui.handleKeyDownEvent("r")
 
     assert calls == ["reinit"]
     assert result == RESTART_SENTINEL
@@ -130,7 +130,7 @@ def test_text_ui_has_no_fullscreen_binding(tmp_path, monkeypatch):
     # would be reaching for a pygame this run never imported
     game = _makeGame(monkeypatch, tmp_path)
 
-    assert ACTION_TOGGLE_FULLSCREEN not in game.actionKeys.values()
+    assert ACTION_TOGGLE_FULLSCREEN not in game.ui.actionKeys.values()
 
 
 def test_every_action_a_key_table_can_produce_is_handled(tmp_path, monkeypatch):
@@ -138,7 +138,7 @@ def test_every_action_a_key_table_can_produce_is_handled(tmp_path, monkeypatch):
     # no longer can: an action bound to a key with no branch in
     # performAction would be a binding that quietly does nothing
     game = _makeGame(monkeypatch, tmp_path)
-    monkeypatch.setattr(game, "openTextShop", lambda: None)
+    monkeypatch.setattr(game.ui, "openTextShop", lambda: None)
     monkeypatch.setattr(game, "checkForLevelProgressAndReinitialize", lambda: None)
 
     # every action either table can produce. That this is the whole set -
@@ -149,11 +149,11 @@ def test_every_action_a_key_table_can_produce_is_handled(tmp_path, monkeypatch):
     boundActions = set(TEXT_UI_ACTION_KEYS.values()) | {ACTION_TOGGLE_FULLSCREEN}
 
     for action in boundActions:
-        game.performAction(action)
+        game.ui.performAction(action)
 
 
 def test_performing_an_unknown_action_fails_loudly(tmp_path, monkeypatch):
     game = _makeGame(monkeypatch, tmp_path)
 
     with pytest.raises(ValueError):
-        game.performAction("notAnAction")
+        game.ui.performAction("notAnAction")

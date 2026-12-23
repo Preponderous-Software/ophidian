@@ -4,7 +4,8 @@
 
 class Stage:
     """What the rules ask of a user interface. A base class, not a Protocol:
-    a user interface extends game.core.Game and overrides these."""
+    a user interface extends ui.interface.Interface, and game.core.Game is
+    handed one."""
 
     def say(self, line):
         """One line for the console."""

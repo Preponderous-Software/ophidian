@@ -2,7 +2,9 @@ import json
 import os
 
 import ophidian
+import ui.interface
 from ophidian import Ophidian
+from ui.interface import Interface
 from progression import save
 from reporting.usage import (
     FIRST_RUN_NOTICE,
@@ -78,7 +80,7 @@ def test_every_run_end_is_reported_with_its_cause_only(tmp_path, monkeypatch):
     built = _recordReporters(monkeypatch)
     game = _makeGame(monkeypatch, tmp_path)
     reporter = built[0][1]
-    monkeypatch.setattr(Ophidian, "printObituaryToConsole", lambda self: None)
+    monkeypatch.setattr(Interface, "printObituaryToConsole", lambda self: None)
 
     game.recordCurrentRun("collision", presentedByRenderer=True)
     game.restartRun()
@@ -97,15 +99,15 @@ def test_quitting_reports_the_run_and_closes_the_reporter(tmp_path, monkeypatch)
     built = _recordReporters(monkeypatch)
     game = _makeGame(monkeypatch, tmp_path)
     reporter = built[0][1]
-    monkeypatch.setattr(Ophidian, "printObituaryToConsole", lambda self: None)
-    monkeypatch.setattr(Ophidian, "renderObituaryScreen", lambda self: None)
-    monkeypatch.setattr(Ophidian, "displayStatsInConsole", lambda self: None)
-    monkeypatch.setattr(ophidian, "quit", lambda: None, raising=False)
+    monkeypatch.setattr(Interface, "printObituaryToConsole", lambda self: None)
+    monkeypatch.setattr(Interface, "renderObituaryScreen", lambda self: None)
+    monkeypatch.setattr(Interface, "displayStatsInConsole", lambda self: None)
+    monkeypatch.setattr(ui.interface, "quit", lambda: None, raising=False)
     import builtins
 
     monkeypatch.setattr(builtins, "quit", lambda: None, raising=False)
 
-    game.quitApplication()
+    game.ui.quitApplication()
 
     assert ("run-ended", None, {"cause": "quit"}) in reporter.reports
     assert reporter.closed is True

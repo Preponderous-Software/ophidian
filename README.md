@@ -334,8 +334,9 @@ Daniel Stephenson | Creator
 
 ## How the code is laid out
 The rules (moving, eating, levels, power-ups, scores) are in `src/game/core.py` and use no screen, clock, file or
-randomness of their own; what they need is listed in `src/game/__init__.py`. `src/ophidian.py` is the game in a window
-or a terminal, and `src/strata_view/` the one in 3D and in the browser. `tests/test_game_core.py` plays the rules on
+randomness of their own; what they need is listed in `src/game/__init__.py`. `src/ophidian.py` puts a game together
+with one of the displays: `src/ui/` has the 2D window and the terminal (and what every display shares,
+`interface.py`), `src/strata_view/` the 3D window and the browser. `tests/test_game_core.py` plays the rules on
 their own, and fails if they reach for anything outside.
 
 ## Libraries

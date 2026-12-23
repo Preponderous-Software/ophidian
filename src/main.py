@@ -1,6 +1,6 @@
 """Entry point of the browser build (pygbag), which packages src/ and runs
 its main.py. The desktop game still starts from src/ophidian.py (run.sh);
-both run the same async pygame loop, Ophidian.runPygameUI.
+both run the same async pygame loop, PygameInterface.runAsync.
 
 In a browser the game is WebOphidian: the same 2D game, which also draws
 itself in the page's 3D view (strata_view/web.py). The page starts in 3D,
@@ -40,7 +40,7 @@ def chooseGame(platform=None):
 
 
 async def main():
-    await chooseGame()().runPygameUI()
+    await chooseGame()().ui.runAsync()
 
 
 asyncio.run(main())

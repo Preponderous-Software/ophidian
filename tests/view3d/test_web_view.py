@@ -25,6 +25,7 @@ from controls.keybindings import (  # noqa: E402
     WEB_CONTROLS_HINT,
 )
 from ophidian import Ophidian  # noqa: E402
+from ui.pygame_interface import PygameInterface
 from strata_view import scene  # noqa: E402
 from strata_view.web import WebOphidian, unavailableMessage  # noqa: E402
 
@@ -104,13 +105,13 @@ def playFrames(game, monkeypatch, frames):
         return frames.pop(0) + posted
 
     monkeypatch.setattr(pygame.event, "get", get)
-    monkeypatch.setattr(game, "quitApplication", lambda: None)
+    monkeypatch.setattr(game.ui, "quitApplication", lambda: None)
 
     monkeypatch.setattr(game, "tickDelay", lambda: 0)
     realSleep = asyncio.sleep
     monkeypatch.setattr(asyncio, "sleep", lambda seconds=0, *a: realSleep(0))
     game.running = True
-    asyncio.run(game.runPygameUI())
+    asyncio.run(game.ui.runAsync())
 
 
 def stopMoving(game, monkeypatch):
@@ -128,7 +129,7 @@ def test_nothing_is_sent_and_no_view_opens_while_the_toggle_is_off(
     stopMoving(game, monkeypatch)
     playFrames(game, monkeypatch, [[], []])
 
-    assert game.view3d is None
+    assert game.ui.view3d is None
     assert page.opened == 0
     assert page.relay.messages == []
 
@@ -142,10 +143,10 @@ def test_the_browser_game_is_the_2d_game():
 
 def test_turning_the_toggle_on_opens_the_view_and_sends_a_whole_frame(game, page):
     page.on = True
-    game.update3D()
+    game.ui.update3D()
 
-    assert game.view3d is not None
-    assert (game.view3d.width, game.view3d.height) == PHONE
+    assert game.ui.view3d is not None
+    assert (game.ui.view3d.width, game.ui.view3d.height) == PHONE
     kinds = [grid3dweb.decode(m)[0] for m in page.relay.messages]
     assert kinds[:3] == [grid3dweb.BOARD, grid3dweb.VIEW, grid3dweb.PIECES]
     assert grid3dweb.PIECES in kinds[3:] and kinds[-1] == grid3dweb.HUD
@@ -156,56 +157,56 @@ def test_turning_the_toggle_on_opens_the_view_and_sends_a_whole_frame(game, page
 
 def test_an_unchanged_frame_sends_nothing_more(game, page):
     page.on = True
-    game.update3D()
+    game.ui.update3D()
     sent = len(page.relay.messages)
 
-    game.update3D()
+    game.ui.update3D()
 
     assert len(page.relay.messages) == sent
 
 
 def test_turning_the_toggle_off_closes_the_view_and_on_again_resends_it(game, page):
     page.on = True
-    game.update3D()
+    game.ui.update3D()
     first = page.relay
 
     page.on = False
-    game.update3D()
+    game.ui.update3D()
 
-    assert game.view3d is None
+    assert game.ui.view3d is None
     assert first.closed
 
     page.on = True
-    game.update3D()
+    game.ui.update3D()
 
     assert page.opened == 2
     assert grid3dweb.BOARD in [grid3dweb.decode(m)[0] for m in page.relay.messages]
 
 
 def test_a_view_that_cannot_open_leaves_2d_and_says_why(game):
-    game.page = Page(failOpen="no WebGL 2 in this browser")
-    game.page.on = True
+    game.ui.page = Page(failOpen="no WebGL 2 in this browser")
+    game.ui.page.on = True
 
-    game.update3D()
+    game.ui.update3D()
 
-    assert game.view3d is None
-    assert game.page.toggles == [(False, "no WebGL 2 in this browser")]
-    assert game.uiBanner.current() == (
+    assert game.ui.view3d is None
+    assert game.ui.page.toggles == [(False, "no WebGL 2 in this browser")]
+    assert game.ui.uiBanner.current() == (
         "No 3D view here (no WebGL 2 in this browser). The 2D view stays."
     )
 
 
 def test_a_view_that_fails_while_loading_goes_back_to_2d_and_says_why(game, page):
     page.on = True
-    game.update3D()
+    game.ui.update3D()
     # the page's toggle turns itself off when the relay fails to load
     page.relay.status = "failed:over the size gate (5 MB > 4 MB)"
     page.on = False
 
-    game.update3D()
+    game.ui.update3D()
 
-    assert game.view3d is None
-    assert "over the size gate" in game.uiBanner.current()
+    assert game.ui.view3d is None
+    assert "over the size gate" in game.ui.uiBanner.current()
 
 
 def test_the_unavailable_message_is_plain_words():
@@ -222,7 +223,7 @@ def test_the_3d_hud_shows_the_2d_readouts_and_the_browser_controls(
 ):
     stopMoving(game, monkeypatch)
     page.on = True
-    game.uiBanner.pushNow("Speed limit off: the snake runs as fast as it can.")
+    game.ui.uiBanner.pushNow("Speed limit off: the snake runs as fast as it can.")
     playFrames(game, monkeypatch, [[]])
 
     text = hudText(page)
@@ -242,7 +243,7 @@ def test_every_label_fits_a_phone(game, page):
     game.saveManager.data["purchasedUpgrades"] = ["head_start", "second_wind"]
     game.activatePowerUp(PowerUpType.INVINCIBILITY)
     game.paused = True
-    game.strataBanner = "A long story line about the ophidian that has to wrap."
+    game.ui.strataBanner = "A long story line about the ophidian that has to wrap."
     labels, _ = scene.hudOverlay(game, *PHONE)
 
     for label in labels:
@@ -278,22 +279,22 @@ def test_the_wide_hud_keeps_its_desktop_layout(game):
 
 def test_pausing_shows_in_the_3d_hud(game, page):
     page.on = True
-    game.handleKeyDownEvent(pygame.K_SPACE)
-    game.update3D()
+    game.ui.handleKeyDownEvent(pygame.K_SPACE)
+    game.ui.update3D()
 
     assert "Paused" in hudText(page)
 
 
 def test_a_resize_relays_out_the_hud(game, page):
     page.on = True
-    game.update3D()
+    game.ui.update3D()
     page.relay.events.append(
         {"type": grid3dweb.EVENT_RESIZED, "width": 844, "height": 390}
     )
 
-    game.update3D()
+    game.ui.update3D()
 
-    assert (game.view3d.width, game.view3d.height) == (844, 390)
+    assert (game.ui.view3d.width, game.ui.view3d.height) == (844, 390)
     assert decoded(page)[-1].keys() >= {"labels"}
 
 
@@ -303,37 +304,37 @@ def test_a_resize_relays_out_the_hud(game, page):
 def test_a_skin_change_resends_the_pieces_even_while_paused(game, page):
     page.on = True
     game.paused = True
-    game.update3D()
+    game.ui.update3D()
     before = len(decoded(page, grid3dweb.PIECES))
     game.selectedSnakePart.setColor((1, 2, 3))
 
-    game.update3D()
+    game.ui.update3D()
 
     assert len(decoded(page, grid3dweb.PIECES)) == before + 1
 
 
 def test_pieces_slide_for_a_tick_and_not_at_all_without_the_speed_limit(game, page):
     page.on = True
-    game.update3D()
+    game.ui.update3D()
     game.config.limitTickSpeed = True
     game.selectedSnakePart.setColor((10, 20, 30))
-    game.update3D()
+    game.ui.update3D()
     assert decoded(page, grid3dweb.PIECES)[-1]["tickSeconds"] == pytest.approx(
         game.config.tickSpeed
     )
 
     game.config.limitTickSpeed = False
     game.selectedSnakePart.setColor((30, 20, 10))
-    game.update3D()
+    game.ui.update3D()
     assert decoded(page, grid3dweb.PIECES)[-1]["tickSeconds"] == 0.0
 
 
 def test_a_restart_snaps_the_new_board_into_place(game, page):
     page.on = True
-    game.update3D()
+    game.ui.update3D()
 
     game.restartRun()
-    game.update3D()
+    game.ui.update3D()
 
     assert decoded(page, grid3dweb.PIECES)[-1]["tickSeconds"] == 0.0
     anchors = decoded(page, grid3dweb.PIECES)[-1]["anchors"]
@@ -376,13 +377,13 @@ def test_a_swipe_on_the_3d_view_steers_the_way_it_travelled(
 ):
     stopMoving(game, monkeypatch)
     page.on = True
-    game.update3D()
+    game.ui.update3D()
     game.selectedSnakePart.setDirection(facing)
     start = (195, 500)
     press(page, start, (start[0] + travel[0], start[1] + travel[1]))
 
     # this frame reads the relay; the 2D loop's handler takes it next frame
-    game.update3D()
+    game.ui.update3D()
     playFrames(game, monkeypatch, [[]])
 
     assert game.selectedSnakePart.getDirection() == expected
@@ -402,15 +403,15 @@ def test_a_tap_on_the_3d_view_steers_from_the_head_as_drawn_in_3d(
 ):
     stopMoving(game, monkeypatch)
     page.on = True
-    game.update3D()
+    game.ui.update3D()
     game.selectedSnakePart.setDirection(facing)
     # where the view draws the head (its camera keeps the phone's HUD clear)
     location = game.getLocation(game.selectedSnakePart)
-    head = game.view3d.cellScreenPosition(location.getX(), location.getY(), y=0.4)
+    head = game.ui.view3d.cellScreenPosition(location.getX(), location.getY(), y=0.4)
     tap = (head[0] + offset[0], head[1] + offset[1])
     press(page, tap, tap)
 
-    game.update3D()
+    game.ui.update3D()
     playFrames(game, monkeypatch, [[]])
 
     assert game.selectedSnakePart.getDirection() == expected
@@ -421,12 +422,12 @@ def test_a_tap_is_bound_by_the_2d_rules_no_reversing_into_the_neck(
 ):
     stopMoving(game, monkeypatch)
     page.on = True
-    game.update3D()
+    game.ui.update3D()
     game.selectedSnakePart.setDirection(DIRECTION_UP)
     head = scene.headScreenPosition(game, *PHONE)
     press(page, (head[0], head[1] + 80), (head[0], head[1] + 80))
 
-    game.update3D()
+    game.ui.update3D()
     playFrames(game, monkeypatch, [[]])
 
     assert game.selectedSnakePart.getDirection() == DIRECTION_UP
@@ -435,15 +436,15 @@ def test_a_tap_is_bound_by_the_2d_rules_no_reversing_into_the_neck(
 def test_presses_before_the_3d_view_draws_are_2d_presses(game, monkeypatch):
     # until the relay is ready its canvas lets presses through to the 2D
     # canvas, whose coordinates the 2D rule reads
-    game.page = Page(relayState="loading")
-    game.page.on = True
-    game.update3D()
+    game.ui.page = Page(relayState="loading")
+    game.ui.page.on = True
+    game.ui.update3D()
     calls = []
     monkeypatch.setattr(
-        Ophidian, "handlePointerGesture", lambda self, d, u: calls.append((d, u))
+        PygameInterface, "handlePointerGesture", lambda self, d, u: calls.append((d, u))
     )
 
-    game.handlePointerGesture((1, 2), (3, 4))
+    game.ui.handlePointerGesture((1, 2), (3, 4))
 
     assert calls == [((1, 2), (3, 4))]
 
@@ -456,21 +457,21 @@ def shopFrames(game, monkeypatch, keys):
     monkeypatch.setattr(pygame.event, "get", lambda: frames.pop(0) if frames else [])
     realSleep = asyncio.sleep
     monkeypatch.setattr(asyncio, "sleep", lambda seconds=0, *a: realSleep(0))
-    asyncio.run(game.runPygameShop())
+    asyncio.run(game.ui.runPygameShop())
 
 
 def test_the_shop_shows_in_3d_and_buys_with_the_2d_keys(game, page, monkeypatch):
     page.on = True
-    game.update3D()
+    game.ui.update3D()
     game.saveManager.data["currency"] = 100
     seen = []
-    realShow = game.showShopIn3D
+    realShow = game.ui.showShopIn3D
 
     def recordShop(*args):
         realShow(*args)
         seen.append(hudText(page))
 
-    monkeypatch.setattr(game, "showShopIn3D", recordShop)
+    monkeypatch.setattr(game.ui, "showShopIn3D", recordShop)
 
     shopFrames(game, monkeypatch, [None, pygame.K_RETURN, pygame.K_ESCAPE])
 
@@ -479,7 +480,7 @@ def test_the_shop_shows_in_3d_and_buys_with_the_2d_keys(game, page, monkeypatch)
     assert game.saveManager.data["currency"] < 100
     assert game.saveManager.data["purchasedUpgrades"]
     # closed: the board's HUD again
-    assert game.strataShop is None
+    assert game.ui.strataShop is None
     assert "Ophidian Shop" not in hudText(page)
 
 
@@ -494,9 +495,9 @@ def test_the_shop_can_be_switched_to_3d_while_it_is_open(game, page, monkeypatch
     realSleep = asyncio.sleep
     monkeypatch.setattr(asyncio, "sleep", lambda seconds=0, *a: realSleep(0))
 
-    asyncio.run(game.runPygameShop())
+    asyncio.run(game.ui.runPygameShop())
 
-    assert game.view3d is not None
+    assert game.ui.view3d is not None
     huds = [
         " ".join(l["text"] for l in h["labels"]) for h in decoded(page, grid3dweb.HUD)
     ]
@@ -523,16 +524,16 @@ def dieNow(game):
 
 def test_dying_holds_the_red_board_and_obituary_in_3d_as_in_2d(game, page, monkeypatch):
     page.on = True
-    game.update3D()
-    game.deferFrameHolds = True
+    game.ui.update3D()
+    game.ui.deferFrameHolds = True
     game.config.restartUponCollision = True
 
     dieNow(game)
 
     # the 2D game set aside its collision frame and obituary screen; each
     # carries the 3D picture of the same moment
-    assert len(game.heldFrames) == 2
-    collision, obituary = (held[2] for held in game.heldFrames)
+    assert len(game.ui.heldFrames) == 2
+    collision, obituary = (held[2] for held in game.ui.heldFrames)
     assert collision[0][2] == scene.COLLISION_TINT
     # wrapped to the phone's width, so read as one text
     assert scene.COLLISION_CAPTION in " ".join(label.text for label in collision[2])
@@ -542,11 +543,13 @@ def test_dying_holds_the_red_board_and_obituary_in_3d_as_in_2d(game, page, monke
     realSleep = asyncio.sleep
     monkeypatch.setattr(asyncio, "sleep", lambda seconds=0, *a: realSleep(0))
     shown = []
-    realPicture = game.show3DPicture
+    realPicture = game.ui.show3DPicture
     monkeypatch.setattr(
-        game, "show3DPicture", lambda p: (realPicture(p), shown.append(hudText(page)))
+        game.ui,
+        "show3DPicture",
+        lambda p: (realPicture(p), shown.append(hudText(page))),
     )
-    asyncio.run(game.replayHeldFrames())
+    asyncio.run(game.ui.replayHeldFrames())
 
     assert "collides with" in shown[0]
     assert "A new run begins" in shown[1]
@@ -556,15 +559,15 @@ def test_dying_holds_the_red_board_and_obituary_in_3d_as_in_2d(game, page, monke
     ]
     assert tinted
     # after the hold, the new run's board goes whole, its pieces snapped
-    game.update3D()
+    game.ui.update3D()
     assert decoded(page, grid3dweb.PIECES)[-1]["tickSeconds"] == 0.0
 
 
 def test_dying_with_3d_off_holds_only_the_2d_frames(game, monkeypatch):
-    game.deferFrameHolds = True
+    game.ui.deferFrameHolds = True
     dieNow(game)
 
-    assert [held[2] for held in game.heldFrames] == [None, None]
+    assert [held[2] for held in game.ui.heldFrames] == [None, None]
 
 
 # -- the entry point
@@ -611,16 +614,16 @@ def test_opening_the_view_reads_where_the_button_is(tmp_path, monkeypatch):
     game = WebOphidian(page=page)
     try:
         page.on = True
-        game.update3D()
-        assert game.strataKeepClear == PHONE_BUTTON
+        game.ui.update3D()
+        assert game.ui.strataKeepClear == PHONE_BUTTON
 
         # a rotated phone: the button moves with the page's right edge
         page.button = (780, 8, 56, 36)
         page.relay.events.append(
             {"type": grid3dweb.EVENT_RESIZED, "width": 844, "height": 390}
         )
-        game.update3D()
-        assert game.strataKeepClear == (780, 8, 56, 36)
+        game.ui.update3D()
+        assert game.ui.strataKeepClear == (780, 8, 56, 36)
     finally:
         pygame.quit()
 
@@ -659,8 +662,8 @@ def test_the_shop_keeps_its_layout_where_the_button_is_out_of_the_way(game):
 def test_the_shop_in_the_hud_keeps_clear_of_the_button(game, page):
     from strata_view.shop import StrataShop
 
-    game.strataKeepClear = PHONE_BUTTON
-    game.strataShop = StrataShop(game.saveManager)
+    game.ui.strataKeepClear = PHONE_BUTTON
+    game.ui.strataShop = StrataShop(game.saveManager)
     labels, _ = scene.hudOverlay(game, *PHONE)
 
     assert "Ophidian Shop" in [label.text for label in labels]
@@ -669,7 +672,7 @@ def test_the_shop_in_the_hud_keeps_clear_of_the_button(game, page):
 
 def test_a_long_score_ends_before_the_button_on_a_phone(game, monkeypatch):
     monkeypatch.setattr(game, "getScoreLabel", lambda: "12345 (x2 score)")
-    game.strataKeepClear = PHONE_BUTTON
+    game.ui.strataKeepClear = PHONE_BUTTON
     labels, _ = scene.hudOverlay(game, *PHONE)
 
     assert underButton(labels, PHONE_BUTTON) == []
@@ -678,7 +681,7 @@ def test_a_long_score_ends_before_the_button_on_a_phone(game, monkeypatch):
 
 def test_the_wide_hud_puts_the_progress_share_left_of_the_button(game):
     button = (836, 8, 56, 36)
-    game.strataKeepClear = button
+    game.ui.strataKeepClear = button
     labels, _ = scene.hudOverlay(game, 900, 700)
     progress = [label for label in labels if label.text.startswith("Progress")][0]
 
@@ -700,7 +703,7 @@ def test_the_obituary_screen_stays_below_the_button(game):
 def test_without_a_button_the_hud_is_as_before(game):
     # the desktop 3D window has no page button: nothing moves
     plain = scene.hudOverlay(game, *PHONE)[0]
-    game.strataKeepClear = None
+    game.ui.strataKeepClear = None
     assert [(lb.text, lb.x, lb.y) for lb in scene.hudOverlay(game, *PHONE)[0]] == [
         (lb.text, lb.x, lb.y) for lb in plain
     ]
@@ -715,8 +718,8 @@ def test_a_page_starting_in_3d_gets_the_3d_view_on_the_first_frame(
     page.on = True
     game = WebOphidian(page=page)
     try:
-        game.update3D()
-        assert game.view3d is not None and page.opened == 1
+        game.ui.update3D()
+        assert game.ui.view3d is not None and page.opened == 1
         assert {grid3dweb.BOARD, grid3dweb.PIECES, grid3dweb.HUD} <= {
             kind for kind, _ in (grid3dweb.decode(m) for m in page.relay.messages)
         }
@@ -758,11 +761,11 @@ def slotCentre(slot):
 
 
 def slots2D(game):
-    width, height = game.screen2D.get_size()
-    scale, portrait = game.scale2D()
+    width, height = game.ui.screen2D.get_size()
+    scale, portrait = game.ui.scale2D()
     return {
         s.label: s
-        for s in game.activeTouchKeys().layout(width, height, scale, portrait)
+        for s in game.ui.activeTouchKeys().layout(width, height, scale, portrait)
     }
 
 
@@ -774,8 +777,10 @@ def tap2D(position):
 
 
 def slots3D(game):
-    view = game.view3d
-    return {s.label: s for s in game.activeTouchKeys().layout(view.width, view.height)}
+    view = game.ui.view3d
+    return {
+        s.label: s for s in game.ui.activeTouchKeys().layout(view.width, view.height)
+    }
 
 
 def test_the_keys_name_every_keyboard_only_action():
@@ -787,29 +792,29 @@ def test_the_keys_name_every_keyboard_only_action():
 
 
 def test_without_a_touch_screen_there_are_no_keys(game, page):
-    assert game.screen2D is None
-    assert game.gameDisplay.get_size() == (
+    assert game.ui.screen2D is None
+    assert game.ui.gameDisplay.get_size() == (
         game.config.displayWidth,
         game.config.displayHeight,
     )
     page.on = True
-    game.update3D()
+    game.ui.update3D()
     assert "Pause" not in hudText(page)
-    assert game.touchBand3D() == 0
+    assert game.ui.touchBand3D() == 0
 
 
 def test_on_a_touch_screen_the_2d_window_has_room_for_the_bar_below_the_game(phone):
     game, page = phone
     width, height = game.config.displayWidth, game.config.displayHeight
-    assert game.gameDisplay.get_size() == (width, height)  # the game's part
-    canvasWidth, canvasHeight = game.screen2D.get_size()
+    assert game.ui.gameDisplay.get_size() == (width, height)  # the game's part
+    canvasWidth, canvasHeight = game.ui.screen2D.get_size()
     # the page's shape, so the browser fits it to the whole phone
     assert canvasWidth == width
     assert abs(canvasHeight / float(canvasWidth) - PHONE[1] / float(PHONE[0])) < 0.01
-    assert game.band2D > 0 and page.fitted == 1
-    left, top = game.gameDisplay.get_abs_offset()
-    assert left == 0 and top + height <= canvasHeight - game.band2D
-    scale, portrait = game.scale2D()
+    assert game.ui.band2D > 0 and page.fitted == 1
+    left, top = game.ui.gameDisplay.get_abs_offset()
+    assert left == 0 and top + height <= canvasHeight - game.ui.band2D
+    scale, portrait = game.ui.scale2D()
     assert portrait
     assert abs(scale - PHONE[0] / float(width)) < 1e-9  # as big as before
     for slot in slots2D(game).values():
@@ -817,8 +822,8 @@ def test_on_a_touch_screen_the_2d_window_has_room_for_the_bar_below_the_game(pho
         assert slot.y >= top + height
         assert slot.width * scale >= 44 - 1e-6 and slot.height * scale >= 44 - 1e-6
     # a press on the board is still a gesture, and lands on the game's part
-    game.handlePointerDown((100, top + 100))
-    assert game.pointerDownAt == (100, top + 100)
+    game.ui.handlePointerDown((100, top + 100))
+    assert game.ui.pointerDownAt == (100, top + 100)
 
 
 @pytest.mark.parametrize(
@@ -849,29 +854,29 @@ def test_the_2d_canvas_fills_the_phone_with_the_bars_colour_around_the_game(
     game, page = phone
     stopMoving(game, monkeypatch)
     playFrames(game, monkeypatch, [[]])
-    left, top = game.board2DAt
+    left, top = game.ui.board2DAt
     assert top > 0
-    keys = game.activeTouchKeys()
+    keys = game.ui.activeTouchKeys()
     # above the game's part is the bar's colour, not the page's grey
-    assert game.screen2D.get_at((5, top // 2))[:3] == keys.barColor
-    assert game.screen2D.get_at((5, top + 5))[:3] != keys.barColor
+    assert game.ui.screen2D.get_at((5, top // 2))[:3] == keys.barColor
+    assert game.ui.screen2D.get_at((5, top + 5))[:3] != keys.barColor
 
 
 def test_a_2d_tap_steers_from_the_head_where_the_game_draws_it(phone):
     from controls.keybindings import DIRECTION_LEFT, DIRECTION_UP
 
     game, page = phone
-    left, top = game.board2DAt
-    assert top > 2 * game.locationHeight
+    left, top = game.ui.board2DAt
+    assert top > 2 * game.ui.locationHeight
     location = game.getLocation(game.selectedSnakePart)
-    headX = (location.getX() + 0.5) * game.locationWidth
-    headY = (location.getY() + 0.5) * game.locationHeight
+    headX = (location.getX() + 0.5) * game.ui.locationWidth
+    headY = (location.getY() + 0.5) * game.ui.locationHeight
     game.selectedSnakePart.setDirection(DIRECTION_LEFT)
     game.changedDirectionThisTick = False
     # a tap two cells above the head, in the window's pixels: the game's part starts `top`
     # lower down, so measured from the window's top it would read as below the head
-    tap = (left + headX, top + headY - 2 * game.locationHeight)
-    game.handlePointerGesture(tap, tap)
+    tap = (left + headX, top + headY - 2 * game.ui.locationHeight)
+    game.ui.handlePointerGesture(tap, tap)
     assert game.selectedSnakePart.getDirection() == DIRECTION_UP
 
 
@@ -879,11 +884,13 @@ def test_the_2d_bar_is_drawn_under_the_game(phone, monkeypatch):
     game, page = phone
     stopMoving(game, monkeypatch)
     playFrames(game, monkeypatch, [[]])
-    keys = game.activeTouchKeys()
-    width, height = game.screen2D.get_size()
-    assert game.screen2D.get_at((1, height - 1))[:3] == keys.barColor
+    keys = game.ui.activeTouchKeys()
+    width, height = game.ui.screen2D.get_size()
+    assert game.ui.screen2D.get_at((1, height - 1))[:3] == keys.barColor
     pause = slots2D(game)["Pause"]
-    assert game.screen2D.get_at((int(pause.x) + 2, int(pause.y) + 2))[:3] == keys.color
+    assert (
+        game.ui.screen2D.get_at((int(pause.x) + 2, int(pause.y) + 2))[:3] == keys.color
+    )
 
 
 def test_tapping_the_pause_and_speed_keys_in_2d(phone, monkeypatch):
@@ -899,7 +906,7 @@ def test_tapping_the_pause_and_speed_keys_in_2d(phone, monkeypatch):
     )
     assert game.paused and game.config.limitTickSpeed is False
     # a tap on a key never steers the snake
-    assert game.pointerDownAt is None
+    assert game.ui.pointerDownAt is None
 
 
 def test_tapping_the_retry_key_restarts_the_run(phone, monkeypatch):
@@ -927,9 +934,9 @@ def test_tapping_the_shop_key_opens_the_shop(phone, monkeypatch):
 
     async def visit():
         opened.append(1)
-        game.shopRequested = False
+        game.ui.shopRequested = False
 
-    monkeypatch.setattr(game, "visitPygameShop", visit)
+    monkeypatch.setattr(game.ui, "visitPygameShop", visit)
     playFrames(game, monkeypatch, [tap2D(slotCentre(slots2D(game)["Shop"])), [], []])
     assert opened == [1]
 
@@ -937,9 +944,9 @@ def test_tapping_the_shop_key_opens_the_shop(phone, monkeypatch):
 def test_the_shops_keys_navigate_buy_and_close_it_in_2d(phone, monkeypatch):
     game, page = phone
     game.saveManager.data["currency"] = 1000
-    game.shopOpen = True  # the shop's keys are the bar's while it is open
+    game.ui.shopOpen = True  # the shop's keys are the bar's while it is open
     keys = slots2D(game)
-    game.shopOpen = False
+    game.ui.shopOpen = False
     taps = [slotCentre(keys[label]) for label in ("Down", "Buy", "Close")]
     realGet = pygame.event.get
 
@@ -950,18 +957,18 @@ def test_the_shops_keys_navigate_buy_and_close_it_in_2d(phone, monkeypatch):
     monkeypatch.setattr(pygame.event, "get", get)
     realSleep = asyncio.sleep
     monkeypatch.setattr(asyncio, "sleep", lambda seconds=0, *a: realSleep(0))
-    asyncio.run(game.runPygameShop())
+    asyncio.run(game.ui.runPygameShop())
     assert game.saveManager.data["currency"] < 1000
     assert game.saveManager.data["purchasedUpgrades"]
-    assert not game.shopOpen and not taps
+    assert not game.ui.shopOpen and not taps
 
 
 def test_on_a_touch_screen_the_3d_view_frames_the_board_above_the_keys(phone):
     game, page = phone
     page.on = True
-    game.update3D()
-    view = game.view3d
-    band = game.touchBand3D()
+    game.ui.update3D()
+    view = game.ui.view3d
+    band = game.ui.touchBand3D()
     assert band >= 44
     top, bottom = view.insets
     assert bottom > band  # the bar, the progress bar and the controls line
@@ -984,13 +991,13 @@ def test_on_a_touch_screen_the_3d_view_frames_the_board_above_the_keys(phone):
 def test_the_3d_hud_carries_the_keys_and_keeps_its_text_above_them(phone):
     game, page = phone
     page.on = True
-    game.update3D()
+    game.ui.update3D()
     hud = decoded(page, grid3dweb.HUD)[-1]
     texts = [label["text"] for label in hud["labels"]]
     for label in ("Pause", "Shop", "Retry", "Skin", "Speed"):
         assert label in texts
     assert "Swipe or tap to steer" in texts
-    band = game.touchBand3D()
+    band = game.ui.touchBand3D()
     keyLabels = set(slots3D(game))
     for label in hud["labels"]:
         if label["text"] not in keyLabels:
@@ -1009,15 +1016,15 @@ def test_tapping_a_3d_key_does_what_its_key_does(phone, monkeypatch, label, chec
     stopMoving(game, monkeypatch)
     game.config.limitTickSpeed = True
     page.on = True
-    game.update3D()
+    game.ui.update3D()
     position = slotCentre(slots3D(game)[label])
     press(page, position, position)
 
-    game.update3D()  # reads the tap, posts the key
+    game.ui.update3D()  # reads the tap, posts the key
     playFrames(game, monkeypatch, [[]])
 
     assert check(game)
-    assert game.pointerDownAt is None and not game.swallowRelease
+    assert game.ui.pointerDownAt is None and not game.ui.swallowRelease
 
 
 def test_tapping_the_3d_retry_skin_and_shop_keys(phone, monkeypatch):
@@ -1029,15 +1036,15 @@ def test_tapping_the_3d_retry_skin_and_shop_keys(phone, monkeypatch):
 
     async def visit():
         calls.append("p")
-        game.shopRequested = False
+        game.ui.shopRequested = False
 
-    monkeypatch.setattr(game, "visitPygameShop", visit)
+    monkeypatch.setattr(game.ui, "visitPygameShop", visit)
     page.on = True
-    game.update3D()
+    game.ui.update3D()
     for label in ("Retry", "Skin", "Shop"):
         position = slotCentre(slots3D(game)[label])
         press(page, position, position)
-        game.update3D()
+        game.ui.update3D()
         playFrames(game, monkeypatch, [[], []])
     assert calls == ["r", "c", "p"]
 
@@ -1048,15 +1055,15 @@ def test_a_key_tap_in_3d_does_not_steer_and_a_swipe_after_it_still_does(
     game, page = phone
     stopMoving(game, monkeypatch)
     page.on = True
-    game.update3D()
+    game.ui.update3D()
     game.selectedSnakePart.setDirection(DIRECTION_LEFT)
     position = slotCentre(slots3D(game)["Skin"])
     press(page, position, position)
-    game.update3D()
+    game.ui.update3D()
     playFrames(game, monkeypatch, [[]])
     assert game.selectedSnakePart.getDirection() == DIRECTION_LEFT
     press(page, (195, 500), (195, 380))
-    game.update3D()
+    game.ui.update3D()
     playFrames(game, monkeypatch, [[]])
     assert game.selectedSnakePart.getDirection() == DIRECTION_UP
 
@@ -1065,27 +1072,27 @@ def test_the_shops_keys_navigate_buy_and_close_it_in_3d(phone, monkeypatch):
     game, page = phone
     game.saveManager.data["currency"] = 1000
     page.on = True
-    game.update3D()
+    game.ui.update3D()
     realSleep = asyncio.sleep
     monkeypatch.setattr(asyncio, "sleep", lambda seconds=0, *a: realSleep(0))
-    game.shopOpen = True
+    game.ui.shopOpen = True
     keys = slots3D(game)
-    game.shopOpen = False
+    game.ui.shopOpen = False
     for label in ("Down", "Buy", "Close"):
         position = slotCentre(keys[label])
         press(page, position, position)
     frames = []
-    realShow = game.showShopIn3D
+    realShow = game.ui.showShopIn3D
 
     def show(*args):
         frames.append(hudText(page))
         realShow(*args)
 
-    monkeypatch.setattr(game, "showShopIn3D", show)
-    asyncio.run(game.runPygameShop())
+    monkeypatch.setattr(game.ui, "showShopIn3D", show)
+    asyncio.run(game.ui.runPygameShop())
     assert game.saveManager.data["currency"] < 1000
     assert game.saveManager.data["purchasedUpgrades"]
-    assert not game.shopOpen
+    assert not game.ui.shopOpen
     # while it was open, the bar showed the shop's keys
     assert any("Buy" in text and "Close" in text for text in frames)
     assert "Pause" in hudText(page)  # the board's keys are back

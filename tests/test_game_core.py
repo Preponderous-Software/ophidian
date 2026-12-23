@@ -9,7 +9,7 @@ import pytest
 from arcade_scores import ArcadeScores
 from game import ports
 from game.adapters import SystemClock, SystemDice
-from game.core import SCORE_BOARD
+from game.core import SCORE_BOARD, Game
 from game_fakes import (
     FakeClock,
     FakeLeaderboard,
@@ -17,6 +17,7 @@ from game_fakes import (
     FakeSaves,
     FakeUsage,
     HeadlessGame,
+    HeadlessUi,
     SeededDice,
 )
 from lib.trace_client import TraceClient
@@ -51,6 +52,14 @@ OUTSIDE = (
 )
 
 
+# no file in the package, adapters included, may know of a way to show the game
+DISPLAYS = ("ophidian", "preponderous", "pygame", "strata_view", "textui", "ui")
+UI_FILES = [
+    GAME.parent / "ui" / (name + ".py")
+    for name in ("interface", "text_interface", "pygame_interface")
+]
+
+
 def reachesOut(source):
     found = []
     for node in ast.walk(ast.parse(source)):
@@ -83,6 +92,33 @@ def test_one_class_per_port_or_adapter_file(path):
     assert len([n for n in body if isinstance(n, ast.ClassDef)]) == 1
 
 
+@pytest.mark.parametrize(
+    "path", sorted(GAME.rglob("*.py")), ids=lambda p: str(p.relative_to(GAME))
+)
+def test_nothing_in_the_game_package_knows_a_display(path):
+    found = reachesOut(path.read_text(encoding="utf-8"))
+    assert [n for n in found if n.split(".")[0] in DISPLAYS] == []
+
+
+def test_the_rules_are_handed_a_user_interface_rather_than_being_one():
+    assert not issubclass(Game, ports.Stage)
+    stage = {n for n in vars(ports.Stage) if not n.startswith("_")}
+    tree = ast.parse((GAME / "core.py").read_text(encoding="utf-8"))
+    asked = [
+        (node.attr, ast.unparse(node.value))
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Attribute) and node.attr in stage
+    ]
+    assert {name for name, _ in asked} == stage
+    assert {owner for _, owner in asked} == {"self.ui"}
+
+
+@pytest.mark.parametrize("path", UI_FILES, ids=lambda p: p.name)
+def test_one_class_per_user_interface_file(path):
+    body = ast.parse(path.read_text(encoding="utf-8")).body
+    assert len([n for n in body if isinstance(n, ast.ClassDef)]) == 1
+
+
 def test_the_check_can_fail():
     source = "import random\nfrom game.adapters import SystemDice\nprint(1)\n"
     assert reachesOut(source) == ["game.adapters", "print", "random"]
@@ -109,7 +145,7 @@ def test_the_real_one_and_the_stand_in_answer_the_port(port, real, fake):
 
 def test_a_user_interface_must_answer_every_stage_call():
     for name in (n for n in vars(ports.Stage) if not n.startswith("_")):
-        assert name in vars(HeadlessGame), name
+        assert name in vars(HeadlessUi), name
 
 
 def play(seed, ticks):
@@ -131,8 +167,8 @@ def test_play_ends_runs_and_starts_new_ones():
     assert game.saveManager.runs, "nobody ever died"
     assert max(length for _, _, length, _ in seen) > 1, "nothing was ever eaten"
     assert game.usageReporter.reports[0] == ("run-ended", {"cause": "collision"})
-    i = game.shown.index("collision")
-    assert game.shown[i - 1 : i + 3] == [
+    i = game.ui.shown.index("collision")
+    assert game.ui.shown[i - 1 : i + 3] == [
         "obituary on the console",
         "collision",
         "hold",
@@ -161,7 +197,7 @@ def test_a_finished_score_reaches_the_leaderboard():
     game.score = 9
     game.restartRun()
     assert (board.submitted, board.best) == ([(SCORE_BOARD, 9)], 9)
-    assert "New best score: 9!" in game.messages
+    assert "New best score: 9!" in game.ui.messages
 
 
 def test_a_new_level_and_an_ascension_are_milestones():

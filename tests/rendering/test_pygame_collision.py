@@ -3,7 +3,7 @@ repainted red, then the obituary screen once the death frame has been held.
 The text UI's half of this sequence lives in
 tests/test_ophidian_collision_frame.py."""
 
-from ophidian import Ophidian
+from ui.pygame_interface import PygameInterface
 from snake.snakePart import SnakePart
 
 # a colour nothing in the game uses, so a cell showing it can only be the head
@@ -13,8 +13,8 @@ HEAD_SENTINEL_COLOR = (1, 2, 3)
 def _headCentre(game):
     location = game.getLocation(game.selectedSnakePart)
     return (
-        int((location.getX() + 0.5) * game.locationWidth),
-        int((location.getY() + 0.5) * game.locationHeight),
+        int((location.getX() + 0.5) * game.ui.locationWidth),
+        int((location.getY() + 0.5) * game.ui.locationHeight),
     )
 
 
@@ -47,9 +47,9 @@ def test_the_board_is_drawn_in_its_own_colours_while_the_run_is_alive(pygameGame
     game = pygameGame
     game.selectedSnakePart.setColor(HEAD_SENTINEL_COLOR)
 
-    game.drawEnvironment()
+    game.ui.drawEnvironment()
 
-    assert tuple(game.gameDisplay.get_at(_headCentre(game)))[:3] == (
+    assert tuple(game.ui.gameDisplay.get_at(_headCentre(game)))[:3] == (
         HEAD_SENTINEL_COLOR
     )
 
@@ -59,9 +59,9 @@ def test_the_whole_board_is_drawn_red_once_the_run_has_collided(pygameGame):
     game.selectedSnakePart.setColor(HEAD_SENTINEL_COLOR)
     game.collision = True
 
-    game.drawEnvironment()
+    game.ui.drawEnvironment()
 
-    width, height = game.gameDisplay.get_size()
+    width, height = game.ui.gameDisplay.get_size()
     for point in [
         _headCentre(game),
         (2, 2),
@@ -69,7 +69,7 @@ def test_the_whole_board_is_drawn_red_once_the_run_has_collided(pygameGame):
         (2, height - 3),
         (width - 3, height - 3),
     ]:
-        assert tuple(game.gameDisplay.get_at(point))[:3] == game.config.red
+        assert tuple(game.ui.gameDisplay.get_at(point))[:3] == game.config.red
 
 
 def test_a_graphical_collision_holds_the_death_frame_then_shows_the_obituary(
@@ -78,13 +78,13 @@ def test_a_graphical_collision_holds_the_death_frame_then_shows_the_obituary(
     game = pygameGame
     events = []
     monkeypatch.setattr(
-        Ophidian, "renderCollisionFrame", lambda self: events.append("frame")
+        PygameInterface, "renderCollisionFrame", lambda self: events.append("frame")
     )
     monkeypatch.setattr(
-        Ophidian, "holdFrame", lambda self, seconds: events.append("hold")
+        PygameInterface, "holdFrame", lambda self, seconds: events.append("hold")
     )
     monkeypatch.setattr(
-        Ophidian, "renderObituaryScreen", lambda self: events.append("obituary")
+        PygameInterface, "renderObituaryScreen", lambda self: events.append("obituary")
     )
     head = _blockTheWayAhead(game)
 

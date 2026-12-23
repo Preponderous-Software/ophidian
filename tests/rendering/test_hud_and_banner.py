@@ -2,7 +2,7 @@ import time
 
 from conftest import regionHasNonBackgroundPixel
 
-from ophidian import POWER_UP_INDICATOR_METER_WIDTH
+from ui.pygame_interface import POWER_UP_INDICATOR_METER_WIDTH
 from powerup.powerup import (
     PowerUpType,
     getPowerUpDefinition,
@@ -27,10 +27,10 @@ def _meterSamplePoints(surface):
 def test_draw_ui_message_renders_notify_banner(pygameGame):
     game = pygameGame
 
-    game.notify("Test banner message")
-    game.drawUiMessage()
+    game.ui.notify("Test banner message")
+    game.ui.drawUiMessage()
 
-    surface = game.gameDisplay
+    surface = game.ui.gameDisplay
     width, _ = surface.get_size()
     assert tuple(surface.get_at((5, 5)))[:3] == game.config.black  # banner strip fill
     assert regionHasNonBackgroundPixel(surface, (0, 0, width, 30), game.config.black)
@@ -40,12 +40,12 @@ def test_draw_ui_message_is_a_noop_with_no_pending_message(pygameGame):
     game = pygameGame
     # __init__ already queued a "enters <biome>" notify() during
     # initialize() - clear it to set up the true empty-queue precondition
-    game.uiBanner.queue.clear()
-    game.uiBanner.expiresAt = None
-    surface = game.gameDisplay
+    game.ui.uiBanner.queue.clear()
+    game.ui.uiBanner.expiresAt = None
+    surface = game.ui.gameDisplay
     surface.fill(game.config.white)
 
-    game.drawUiMessage()
+    game.ui.drawUiMessage()
 
     width, _ = surface.get_size()
     assert not regionHasNonBackgroundPixel(
@@ -62,11 +62,11 @@ def _capturedHudText(game, monkeypatch):
     """
     drawn = []
     monkeypatch.setattr(
-        game.graphik,
+        game.ui.graphik,
         "drawText",
         lambda text, *args: drawn.append(text),
     )
-    game.drawHud()
+    game.ui.drawHud()
     return drawn
 
 
@@ -96,10 +96,10 @@ def test_draw_hud_renders_currency_and_owned_upgrades(pygameGame):
     game = pygameGame
     game.saveManager.data["currency"] = 42
     game.saveManager.data["purchasedUpgrades"] = ["head_start"]
-    surface = game.gameDisplay
+    surface = game.ui.gameDisplay
     surface.fill(game.config.white)  # matches the real frame's fill-before-draw
 
-    game.drawHud()
+    game.ui.drawHud()
 
     width, _ = surface.get_size()
     assert regionHasNonBackgroundPixel(surface, (0, 35, width, 15), game.config.white)
@@ -110,10 +110,10 @@ def test_draw_hud_omits_upgrades_line_when_none_owned(pygameGame):
     game = pygameGame
     game.saveManager.data["currency"] = 0
     game.saveManager.data["purchasedUpgrades"] = []
-    surface = game.gameDisplay
+    surface = game.ui.gameDisplay
     surface.fill(game.config.white)  # matches the real frame's fill-before-draw
 
-    game.drawHud()
+    game.ui.drawHud()
 
     width, _ = surface.get_size()
     # currency line still renders...
@@ -130,10 +130,10 @@ def test_draw_hud_renders_power_up_line_while_one_is_active(pygameGame):
     game = pygameGame
     game.saveManager.data["purchasedUpgrades"] = ["head_start"]
     game.activatePowerUp(PowerUpType.SPEED)
-    surface = game.gameDisplay
+    surface = game.ui.gameDisplay
     surface.fill(game.config.white)  # matches the real frame's fill-before-draw
 
-    game.drawHud()
+    game.ui.drawHud()
 
     width, _ = surface.get_size()
     # third line, below the upgrades line this run does own
@@ -145,10 +145,10 @@ def test_draw_hud_moves_power_up_line_up_when_no_upgrades_are_owned(pygameGame):
     game.saveManager.data["purchasedUpgrades"] = []
     game.secondWindAvailableThisRun = False
     game.activatePowerUp(PowerUpType.SPEED)
-    surface = game.gameDisplay
+    surface = game.ui.gameDisplay
     surface.fill(game.config.white)  # matches the real frame's fill-before-draw
 
-    game.drawHud()
+    game.ui.drawHud()
 
     width, _ = surface.get_size()
     # takes the (now free) second line rather than leaving a blank row, and
@@ -165,10 +165,10 @@ def test_draw_hud_gives_each_running_power_up_its_own_line(pygameGame):
     game.secondWindAvailableThisRun = False
     game.activatePowerUp(PowerUpType.SPEED)
     game.activatePowerUp(PowerUpType.INVINCIBILITY)
-    surface = game.gameDisplay
+    surface = game.ui.gameDisplay
     surface.fill(game.config.white)  # matches the real frame's fill-before-draw
 
-    game.drawHud()
+    game.ui.drawHud()
 
     width, _ = surface.get_size()
     assert regionHasNonBackgroundPixel(surface, (0, 55, width, 15), game.config.white)
@@ -182,10 +182,10 @@ def test_draw_hud_draws_a_duration_meter_under_each_power_up_label(pygameGame):
     game.saveManager.data["purchasedUpgrades"] = []
     game.secondWindAvailableThisRun = False
     game.activatePowerUp(PowerUpType.SPEED)
-    surface = game.gameDisplay
+    surface = game.ui.gameDisplay
     surface.fill(game.config.white)
 
-    game.drawHud()
+    game.ui.drawHud()
 
     # a freshly activated power-up fills its whole meter, so both ends of
     # the track carry the power-up's own color rather than the empty gray
@@ -205,10 +205,10 @@ def test_draw_hud_drains_the_duration_meter_as_a_power_up_runs_out(
     endTime = game.activePowerUps.expiresAt[PowerUpType.SPEED]
     duration = getPowerUpDurationSeconds(PowerUpType.SPEED)
     monkeypatch.setattr("powerup.active.time.time", lambda: endTime - duration / 4)
-    surface = game.gameDisplay
+    surface = game.ui.gameDisplay
     surface.fill(game.config.white)
 
-    game.drawHud()
+    game.ui.drawHud()
 
     # a quarter of the duration left: the left end is still filled, and the
     # far end has fallen back to the empty track
@@ -222,10 +222,10 @@ def test_draw_hud_omits_power_up_line_when_none_is_running(pygameGame):
     game = pygameGame
     game.saveManager.data["purchasedUpgrades"] = []
     game.secondWindAvailableThisRun = False
-    surface = game.gameDisplay
+    surface = game.ui.gameDisplay
     surface.fill(game.config.white)  # matches the real frame's fill-before-draw
 
-    game.drawHud()
+    game.ui.drawHud()
 
     width, _ = surface.get_size()
     assert not regionHasNonBackgroundPixel(
@@ -237,11 +237,11 @@ def test_draw_pause_notice_writes_over_the_middle_of_the_board(pygameGame):
     # a held run redraws every frame exactly like a running one, so without
     # something on screen it is indistinguishable from a hung game
     game = pygameGame
-    surface = game.gameDisplay
+    surface = game.ui.gameDisplay
     surface.fill(game.config.white)  # matches the real frame's fill-before-draw
     game.togglePause()
 
-    game.drawPauseNotice()
+    game.ui.drawPauseNotice()
 
     width, height = surface.get_size()
     assert regionHasNonBackgroundPixel(
@@ -251,10 +251,10 @@ def test_draw_pause_notice_writes_over_the_middle_of_the_board(pygameGame):
 
 def test_draw_pause_notice_is_a_noop_while_the_run_is_moving(pygameGame):
     game = pygameGame
-    surface = game.gameDisplay
+    surface = game.ui.gameDisplay
     surface.fill(game.config.white)
 
-    game.drawPauseNotice()
+    game.ui.drawPauseNotice()
 
     width, height = surface.get_size()
     assert not regionHasNonBackgroundPixel(
@@ -270,10 +270,10 @@ def test_draw_hud_omits_power_up_line_for_one_with_no_time_left(pygameGame):
     game.secondWindAvailableThisRun = False
     game.activatePowerUp(PowerUpType.SPEED)
     game.activePowerUps.expiresAt[PowerUpType.SPEED] = time.time() - 1
-    surface = game.gameDisplay
+    surface = game.ui.gameDisplay
     surface.fill(game.config.white)  # matches the real frame's fill-before-draw
 
-    game.drawHud()
+    game.ui.drawHud()
 
     width, _ = surface.get_size()
     assert not regionHasNonBackgroundPixel(
