@@ -204,6 +204,10 @@ class Game(Stage):
             if best > 0:
                 self.notify(f"New best score: {self.score}!")
 
+    def reachMilestone(self, milestone):
+        if self.arcadeScores is not None:
+            self.arcadeScores.reached(milestone)
+
     def checkForLevelProgressAndReinitialize(self):
         self.reportScore()
         if (
@@ -220,11 +224,13 @@ class Game(Stage):
                 self.ascensionBonus = applyAscension(self.saveManager.data)
                 self.saveManager.save()
                 self.level = 1
+                self.reachMilestone("ascended")
                 self.notify(
                     f"The ophidian ascends! (Ascension {self.saveManager.data['ascensionLevel']})"
                 )
             else:
                 self.level += 1
+                self.reachMilestone("level-%d" % self.level)
         self.initialize()
 
     def restartRun(self):

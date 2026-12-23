@@ -28,6 +28,14 @@ class ArcadeScores:
     def unlock(self, achievement):
         self.call("unlock", achievement)
 
+    def reached(self, milestone):
+        # tells the page, not arcade-social: arcade adds one to the game's total for the day,
+        # signed in or not, for the milestones in the gateway's config/arcade/milestones.json
+        self.evaluateQuietly(
+            'window.dispatchEvent(new CustomEvent("arcade:reached", {detail: %s}))'
+            % json.dumps(milestone)
+        )
+
     def personalBest(self, board):
         # the best kept in this browser, signed in or not, or 0 when there is none
         return self.number("window.ArcadeScores.personalBest(%s)" % json.dumps(board))
@@ -51,6 +59,9 @@ class ArcadeScores:
             name,
             ", ".join(json.dumps(arg) for arg in args),
         )
+        self.evaluateQuietly(expression)
+
+    def evaluateQuietly(self, expression):
         try:
             self.evaluate(expression)
         except Exception:

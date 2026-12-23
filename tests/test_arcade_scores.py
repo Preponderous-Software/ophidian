@@ -28,6 +28,12 @@ class BridgeTest(unittest.TestCase):
             'void (window.ArcadeScores && window.ArcadeScores.unlock("first-win"))'
         )
 
+    def test_reachedTellsThePageAndNotTheClient(self):
+        self.bridge.reached("level-2")
+        self.evaluate.assert_called_once_with(
+            'window.dispatchEvent(new CustomEvent("arcade:reached", {detail: "level-2"}))'
+        )
+
     def test_argumentsAreQuotedAsJson(self):
         self.bridge.unlock('x"); alert(1); ("')
         expression = self.evaluate.call_args.args[0]

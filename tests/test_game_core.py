@@ -164,6 +164,22 @@ def test_a_finished_score_reaches_the_leaderboard():
     assert "New best score: 9!" in game.messages
 
 
+def test_a_new_level_and_an_ascension_are_milestones():
+    board = FakeLeaderboard()
+    game = HeadlessGame(arcadeScores=board)
+    game.restartRun()
+    assert board.milestones == [], "dying is not progress"
+    for level in range(2, 10):
+        game.snakeParts = [game.selectedSnakePart] * len(
+            game.environment.grid.getLocations()
+        )
+        game.checkForLevelProgressAndReinitialize()
+        if game.level == 1:
+            break
+        assert board.milestones[-1] == "level-%d" % level
+    assert board.milestones[-1] == "ascended"
+
+
 def test_ticks_are_recorded_unless_the_run_is_held():
     game = HeadlessGame()
     game.recording = FakeRecorder()
